@@ -1,0 +1,45 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+    function isAdmin() {
+      return isSignedIn() &&
+        request.auth.token.email == 'shivraj123hi@gmail.com' &&
+        request.auth.token.email_verified == true;
+    }
+
+    // Signed Android APK uploads (max 150 MB)
+    match /apks/{developerId}/{appId}/{fileName} {
+      allow read: if true;
+      allow write: if (isOwner(developerId) || isAdmin())
+        && request.resource.size > 0
+        && request.resource.size <= 150 * 1024 * 1024
+        && fileName.matches('.*\\.apk$')
+        && (
+          request.resource.contentType == 'application/vnd.android.package-archive' ||
+          request.resource.contentType == 'application/octet-stream' ||
+          request.resource.contentType == ''
+        );
+      allow delete: if isOwner(developerId) || isAdmin();
+    }
+
+    // App icons & screenshots (max 5 MB, images only)
+    match /media/{developerId}/{appId}/{fileName} {
+      allow read: if true;
+      allow write: if (isOwner(developerId) || isAdmin())
+        && request.resource.size > 0
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+      allow delete: if isOwner(developerId) || isAdmin();
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

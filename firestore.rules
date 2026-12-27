@@ -1,0 +1,376 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- Shared Primitives ----------
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    function isOwner(uid) { return isSignedIn() && request.auth.uid == uid; }
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (request.auth.token.email == 'shivraj123hi@gmail.com' && request.auth.token.email_verified == true)
+      );
+    }
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    // ---------- Validation Blueprints ----------
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'fullName', 'username', 'email', 'role', 'verified', 'suspended', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'fullName', 'username', 'email', 'role', 'verified', 'suspended', 'country', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && isValidString(data.fullName, 1, 100)
+        && isValidString(data.username, 2, 40) && data.username.matches('^[a-zA-Z0-9_\\-]+$')
+        && isValidString(data.email, 3, 200)
+        && data.role in ['user', 'developer', 'admin']
+        && data.verified is bool
+        && data.suspended is bool
+        && isOptionalString(data, 'country', 80)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDeveloper(data) {
+      return data.keys().hasAll(['uid', 'studioName', 'bio', 'verified', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'studioName', 'bio', 'website', 'verified', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && isValidString(data.studioName, 1, 100)
+        && data.bio is string && data.bio.size() <= 600
+        && isOptionalString(data, 'website', 250)
+        && data.verified is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidApplication(data) {
+      return data.keys().hasAll([
+          'name', 'slug', 'shortDescription', 'fullDescription', 'category',
+          'developerId', 'developerName', 'packageName', 'versionName', 'versionCode',
+          'minAndroid', 'apkSizeMB', 'apkFileName', 'sha256', 'status',
+          'featured', 'trending', 'downloads', 'ownershipConfirmed', 'securityStatus',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'name', 'slug', 'shortDescription', 'fullDescription', 'category',
+          'developerId', 'developerName', 'developerWebsite', 'packageName', 'versionName',
+          'versionCode', 'minAndroid', 'apkSizeMB', 'apkFileName', 'apkDownloadUrl',
+          'apkStoragePath', 'sha256', 'iconUrl', 'iconVectorKey', 'status',
+          'rejectionReason', 'featured', 'trending', 'downloads', 'whatsNew',
+          'permissions', 'screenshots', 'ownershipConfirmed', 'securityStatus',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidString(data.name, 2, 80)
+        && isValidString(data.slug, 1, 100) && data.slug.matches('^[a-z0-9\\-]+$')
+        && isValidString(data.shortDescription, 5, 180)
+        && isValidString(data.fullDescription, 10, 4000)
+        && isValidString(data.category, 2, 50)
+        && isValidId(data.developerId)
+        && isValidString(data.developerName, 1, 100)
+        && isOptionalString(data, 'developerWebsite', 250)
+        && isValidString(data.packageName, 3, 150) && data.packageName.matches('^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z0-9_]+)+$')
+        && isValidString(data.versionName, 1, 32)
+        && data.versionCode is int && data.versionCode >= 1 && data.versionCode <= 2147483647
+        && isValidString(data.minAndroid, 1, 32)
+        && (data.apkSizeMB is number) && data.apkSizeMB >= 0 && data.apkSizeMB <= 200
+        && isValidString(data.apkFileName, 1, 180)
+        && isOptionalString(data, 'apkDownloadUrl', 1000)
+        && isOptionalString(data, 'apkStoragePath', 400)
+        && isValidString(data.sha256, 8, 128)
+        && isOptionalString(data, 'iconUrl', 1000)
+        && isOptionalString(data, 'iconVectorKey', 40)
+        && data.status in ['pending', 'published', 'rejected', 'unpublished', 'suspended']
+        && isOptionalString(data, 'rejectionReason', 500)
+        && data.featured is bool
+        && data.trending is bool
+        && data.downloads is int && data.downloads >= 0
+        && isOptionalString(data, 'whatsNew', 1500)
+        && (!( 'permissions' in data ) || (data.permissions is list && data.permissions.size() <= 30))
+        && (!( 'screenshots' in data ) || (data.screenshots is list && data.screenshots.size() <= 12))
+        && data.ownershipConfirmed is bool
+        && data.securityStatus in ['pending_scan', 'verified', 'flagged']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAppVersion(data) {
+      return data.keys().hasAll(['appId', 'developerId', 'versionName', 'versionCode', 'apkSizeMB', 'apkFileName', 'sha256', 'notes', 'status', 'createdAt'])
+        && data.keys().hasOnly(['appId', 'developerId', 'versionName', 'versionCode', 'apkSizeMB', 'apkFileName', 'apkDownloadUrl', 'sha256', 'notes', 'status', 'createdAt'])
+        && isValidId(data.appId)
+        && isValidId(data.developerId)
+        && isValidString(data.versionName, 1, 32)
+        && data.versionCode is int && data.versionCode >= 1
+        && data.apkSizeMB is number && data.apkSizeMB >= 0 && data.apkSizeMB <= 200
+        && isValidString(data.apkFileName, 1, 180)
+        && isOptionalString(data, 'apkDownloadUrl', 1000)
+        && isValidString(data.sha256, 8, 128)
+        && isValidString(data.notes, 0, 1500)
+        && data.status in ['pending', 'published', 'rejected', 'unpublished', 'suspended']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidDownloadEvent(data) {
+      return data.keys().hasAll(['appId', 'developerId', 'versionName', 'createdAt'])
+        && data.keys().hasOnly(['appId', 'developerId', 'versionName', 'createdAt'])
+        && isValidId(data.appId)
+        && isValidId(data.developerId)
+        && isValidString(data.versionName, 1, 32)
+        && data.createdAt == request.time;
+    }
+
+    function isValidReview(data) {
+      return data.keys().hasAll(['appId', 'userId', 'userName', 'rating', 'comment', 'version', 'createdAt'])
+        && data.keys().hasOnly(['appId', 'userId', 'userName', 'rating', 'title', 'comment', 'version', 'createdAt'])
+        && isValidId(data.appId)
+        && isValidId(data.userId)
+        && isValidString(data.userName, 1, 80)
+        && data.rating is int && data.rating >= 1 && data.rating <= 5
+        && isOptionalString(data, 'title', 120)
+        && isValidString(data.comment, 4, 1500)
+        && isValidString(data.version, 1, 32)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidReport(data) {
+      return data.keys().hasAll(['appId', 'appName', 'reporterEmail', 'reason', 'details', 'status', 'createdAt'])
+        && data.keys().hasOnly(['appId', 'appName', 'reporterEmail', 'reason', 'details', 'status', 'resolutionNote', 'createdAt'])
+        && isValidId(data.appId)
+        && isValidString(data.appName, 1, 100)
+        && isValidString(data.reporterEmail, 3, 200)
+        && data.reason in ['Malware or Security', 'Copyright / Infringement', 'Broken APK', 'Misleading Metadata', 'Other']
+        && isValidString(data.details, 5, 2000)
+        && data.status in ['open', 'resolved', 'dismissed']
+        && isOptionalString(data, 'resolutionNote', 500)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCategory(data) {
+      return data.keys().hasAll(['name', 'slug', 'description', 'visible', 'iconKey'])
+        && data.keys().hasOnly(['name', 'slug', 'description', 'visible', 'iconKey'])
+        && isValidString(data.name, 2, 50)
+        && isValidString(data.slug, 2, 50) && data.slug.matches('^[a-z0-9\\-]+$')
+        && isValidString(data.description, 0, 300)
+        && data.visible is bool
+        && isValidString(data.iconKey, 1, 40);
+    }
+
+    function isValidAdminSettings(data) {
+      return data.keys().hasAll(['sponsoredApps', 'featuredListings', 'developerPro', 'premiumAnalytics', 'optionalAdvertising', 'maxApkSizeMB', 'requireManualReview', 'updatedAt'])
+        && data.keys().hasOnly(['sponsoredApps', 'featuredListings', 'developerPro', 'premiumAnalytics', 'optionalAdvertising', 'maxApkSizeMB', 'requireManualReview', 'updatedAt'])
+        && data.sponsoredApps is bool
+        && data.featuredListings is bool
+        && data.developerPro is bool
+        && data.premiumAnalytics is bool
+        && data.optionalAdvertising is bool
+        && data.maxApkSizeMB is int && data.maxApkSizeMB >= 10 && data.maxApkSizeMB <= 500
+        && data.requireManualReview is bool
+        && data.updatedAt is timestamp;
+    }
+
+    // ---------- Collections ----------
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isOwner(userId) && isValidUser(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().role in ['user', 'developer']
+        && incoming().suspended == false
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isValidUser(incoming()) && (
+        isAdmin() ||
+        (
+          isOwner(userId)
+          && incoming().uid == existing().uid
+          && incoming().role == existing().role
+          && incoming().suspended == existing().suspended
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'username', 'country', 'verified', 'updatedAt'])
+        )
+      );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /developers/{developerId} {
+      allow get, list: if true;
+      allow create: if isValidId(developerId) && isOwner(developerId) && isValidDeveloper(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().verified == false
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(developerId) && isValidDeveloper(incoming()) && (
+        isAdmin() ||
+        (
+          isOwner(developerId)
+          && incoming().uid == existing().uid
+          && incoming().verified == existing().verified
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['studioName', 'bio', 'website', 'updatedAt'])
+        )
+      );
+      allow delete: if isValidId(developerId) && isAdmin();
+    }
+
+    match /applications/{appId} {
+      // Public visitors can browse/read only published apps without signing in
+      allow get: if isValidId(appId) && (
+        existing().status == 'published' ||
+        (isSignedIn() && existing().developerId == request.auth.uid) ||
+        isAdmin()
+      );
+      allow list: if (
+        resource.data.status == 'published' ||
+        (isSignedIn() && resource.data.developerId == request.auth.uid) ||
+        isAdmin()
+      );
+      allow create: if isValidId(appId) && isSignedIn() && isValidApplication(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            incoming().developerId == request.auth.uid
+            && incoming().status == 'pending'
+            && incoming().featured == false
+            && incoming().trending == false
+            && incoming().downloads == 0
+            && incoming().securityStatus == 'pending_scan'
+            && incoming().ownershipConfirmed == true
+          )
+        );
+      allow update: if isValidId(appId) && isValidApplication(incoming()) && (
+        // Action 1: Admin moderation (approve, reject, suspend, feature, scan)
+        isAdmin() ||
+        // Action 2: Public unauthenticated atomic download counter (+1 only on published apps)
+        (
+          existing().status == 'published'
+          && incoming().downloads == existing().downloads + 1
+          && incoming().diff(existing()).affectedKeys().hasOnly(['downloads'])
+        ) ||
+        // Action 3: Owner edits metadata / uploads new version / unpublishes
+        (
+          isSignedIn()
+          && existing().developerId == request.auth.uid
+          && incoming().developerId == existing().developerId
+          && incoming().downloads == existing().downloads
+          && incoming().featured == existing().featured
+          && incoming().trending == existing().trending
+          && incoming().securityStatus == existing().securityStatus
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            (incoming().status in ['unpublished', existing().status] && existing().status != 'suspended') ||
+            (incoming().status == 'pending' && existing().status != 'suspended')
+          )
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'slug', 'shortDescription', 'fullDescription', 'category',
+            'developerName', 'developerWebsite', 'versionName', 'versionCode',
+            'minAndroid', 'apkSizeMB', 'apkFileName', 'apkDownloadUrl',
+            'apkStoragePath', 'sha256', 'iconUrl', 'iconVectorKey',
+            'whatsNew', 'permissions', 'screenshots', 'status', 'updatedAt'
+          ])
+        )
+      );
+      allow delete: if isValidId(appId) && (
+        (isSignedIn() && existing().developerId == request.auth.uid) ||
+        isAdmin()
+      );
+    }
+
+    match /app_versions/{versionId} {
+      allow get: if isValidId(versionId) && (
+        existing().status == 'published' ||
+        (isSignedIn() && existing().developerId == request.auth.uid) ||
+        isAdmin()
+      );
+      allow list: if (
+        resource.data.status == 'published' ||
+        (isSignedIn() && resource.data.developerId == request.auth.uid) ||
+        isAdmin()
+      );
+      allow create: if isValidId(versionId) && isSignedIn() && isValidAppVersion(incoming())
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/applications/$(incoming().appId))
+        && (isAdmin() || (incoming().developerId == request.auth.uid && incoming().status == 'pending'));
+      allow update: if isValidId(versionId) && isValidAppVersion(incoming()) && isAdmin();
+      allow delete: if isValidId(versionId) && isAdmin();
+    }
+
+    match /downloads/{downloadId} {
+      allow get: if isValidId(downloadId) && (
+        isAdmin() ||
+        (isSignedIn() && existing().developerId == request.auth.uid)
+      );
+      allow list: if (
+        isAdmin() ||
+        (isSignedIn() && resource.data.developerId == request.auth.uid)
+      );
+      // Public visitors record downloads without login on published apps only
+      allow create: if isValidId(downloadId) && isValidDownloadEvent(incoming())
+        && exists(/databases/$(database)/documents/applications/$(incoming().appId))
+        && get(/databases/$(database)/documents/applications/$(incoming().appId)).data.status == 'published';
+      allow update, delete: if false;
+    }
+
+    match /reviews/{reviewId} {
+      allow get, list: if true;
+      allow create: if isValidId(reviewId) && isSignedIn() && isValidReview(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/applications/$(incoming().appId));
+      allow update: if isValidId(reviewId) && isSignedIn() && isValidReview(incoming())
+        && existing().userId == request.auth.uid
+        && incoming().userId == existing().userId
+        && incoming().appId == existing().appId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['rating', 'title', 'comment']);
+      allow delete: if isValidId(reviewId) && (
+        (isSignedIn() && existing().userId == request.auth.uid) ||
+        isAdmin()
+      );
+    }
+
+    match /reports/{reportId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(reportId) && isValidReport(incoming())
+        && incoming().status == 'open'
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/applications/$(incoming().appId));
+      allow update: if isValidId(reportId) && isValidReport(incoming()) && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'resolutionNote']);
+      allow delete: if isValidId(reportId) && isAdmin();
+    }
+
+    match /categories/{categoryId} {
+      allow get, list: if true;
+      allow create, update: if isValidId(categoryId) && isValidCategory(incoming()) && isAdmin();
+      allow delete: if isValidId(categoryId) && isAdmin();
+    }
+
+    match /admin_settings/{settingId} {
+      allow get, list: if true;
+      allow create, update: if isValidId(settingId) && isValidAdminSettings(incoming()) && isAdmin()
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+  }
+}

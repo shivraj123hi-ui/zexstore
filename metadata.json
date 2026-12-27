@@ -1,0 +1,6 @@
+{
+  "name": "ZEXSTORE",
+  "description": "An independent Android application marketplace and free developer publishing platform to discover, download, and distribute APK applications.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
