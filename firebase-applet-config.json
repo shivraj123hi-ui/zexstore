@@ -1,12 +1,12 @@
 {
-  "projectId": "eastern-feat-d6shk",
-  "appId": "1:881390623766:web:18cd24654d340676312937",
-  "apiKey": "AIzaSyAsR2roMOunanapmbMie_FRi1-W9MUaZN0",
-  "authDomain": "eastern-feat-d6shk.firebaseapp.com",
-  "firestoreDatabaseId": "ai-studio-zexstore-6006d1bc-700a-4470-84c9-c08e3a0a3939",
-  "storageBucket": "eastern-feat-d6shk.firebasestorage.app",
-  "messagingSenderId": "881390623766",
-  "measurementId": "",
-  "oAuthClientId": "881390623766-q0l07ht9pfmhrktkeauocsccvtl1jj7f.apps.googleusercontent.com",
+  "projectId": "zexstore-da697",
+  "appId": "1:858919821538:web:e34eb0e605c22b240cfebb",
+  "apiKey": "AIzaSyDGz5QLBkvt4wfxXV2dm3Rd41TKpCvM0cw",
+  "authDomain": "zexstore-da697.firebaseapp.com",
+  "firestoreDatabaseId": "",
+  "storageBucket": "zexstore-da697.firebasestorage.app",
+  "messagingSenderId": "858919821538",
+  "measurementId": "G-KHMX9094SX",
+  "oAuthClientId": "",
   "recaptchaSiteKey": ""
 }
