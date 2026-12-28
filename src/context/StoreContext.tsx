@@ -24,17 +24,17 @@ import {
   updateDoc,
   where,
 } from 'firebase/firestore';
-import { getDownloadURL, ref, uploadBytesResumable } from 'firebase/storage';
 import {
   ADMIN_EMAIL,
   OperationType,
   auth,
+  authPersistenceReady,
   db,
+  getStorageClient,
   googleProvider,
   logFirestoreError,
   safeExternalUrl,
-  storage,
-  testConnection,
+  withTimeout,
 } from '../lib/firebase';
 import { DEFAULT_MONETIZATION, SEED_CATEGORIES, generateSha256Sample } from '../data/seedData';
 import {
@@ -246,8 +246,10 @@ export interface SubmitAppPayload {
 
 interface StoreContextValue {
   route: RouteView;
-  navigate: (next: RouteView) => void;
+  navigate: (next: RouteView, options?: { replace?: boolean }) => void;
   bootLoading: boolean;
+  catalogLoading: boolean;
+  loadError: string | null;
   authReady: boolean;
   isAdmin: boolean;
   users: UserAccount[];
@@ -264,6 +266,7 @@ interface StoreContextValue {
   notify: (type: ToastItem['type'], title: string, message?: string) => void;
   dismissToast: (id: string) => void;
   refreshData: () => Promise<void>;
+  retryInitialLoad: () => Promise<void>;
   // Auth
   login: (email: string, password: string) => Promise<{ ok: boolean; error?: string; user?: UserAccount }>;
   loginWithGoogle: () => Promise<{ ok: boolean; error?: string; user?: UserAccount }>;
@@ -319,6 +322,8 @@ const StoreContext = createContext<StoreContextValue | null>(null);
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [route, setRoute] = useState<RouteView>(() => hashToRoute(window.location.hash));
   const [bootLoading, setBootLoading] = useState(true);
+  const [catalogLoading, setCatalogLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [currentUser, setCurrentUser] = useState<UserAccount | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
@@ -353,57 +358,29 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }, 4000);
   }, []);
 
-  const navigate = useCallback((next: RouteView) => {
+  const navigate = useCallback((next: RouteView, options?: { replace?: boolean }) => {
     setRoute(next);
     const nextHash = routeToHash(next);
     if (window.location.hash !== nextHash) {
-      window.location.hash = nextHash;
+      if (options?.replace) {
+        const baseUrl = window.location.href.split('#')[0];
+        window.history.replaceState(null, '', `${baseUrl}${nextHash}`);
+      } else {
+        window.location.hash = nextHash;
+      }
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
-  const loadPublicCatalog = useCallback(async () => {
-    try {
-      // Categories (public)
-      const catSnap = await getDocs(query(collection(db, 'categories'), limit(30)));
-      if (!catSnap.empty) {
-        setCategories(
-          catSnap.docs.map((d) => ({
-            id: d.id,
-            ...(d.data() as Omit<CategoryItem, 'id'>),
-          }))
-        );
-      } else {
-        setCategories(SEED_CATEGORIES);
-      }
-    } catch {
-      setCategories(SEED_CATEGORIES);
-    }
+  const loadDeferredPublicData = useCallback(async () => {
+    const [revResult, settingsResult] = await Promise.allSettled([
+      withTimeout(getDocs(query(collection(db, 'reviews'), limit(100))), 8000, 'Reviews timed out'),
+      withTimeout(getDoc(doc(db, 'admin_settings', 'global')), 8000, 'Settings timed out'),
+    ]);
 
-    try {
-      // Published apps (no auth required)
-      const pubSnap = await getDocs(
-        query(collection(db, 'applications'), where('status', '==', 'published'), limit(60))
-      );
-      const pubApps = pubSnap.docs.map((d) => mapDocToApp(d.id, d.data()));
-      setApps((prev) => {
-        const merged = new Map<string, AppItem>();
-        // preserve non-published owned/admin apps loaded separately
-        prev.forEach((a) => {
-          if (a.status !== 'published') merged.set(a.id, a);
-        });
-        pubApps.forEach((a) => merged.set(a.id, a));
-        return Array.from(merged.values());
-      });
-    } catch (err) {
-      console.error('Failed loading public applications:', err);
-    }
-
-    try {
-      // Public reviews
-      const revSnap = await getDocs(query(collection(db, 'reviews'), limit(100)));
+    if (revResult.status === 'fulfilled') {
       setReviews(
-        revSnap.docs.map((d) => {
+        revResult.value.docs.map((d) => {
           const data = d.data();
           return {
             id: d.id,
@@ -418,26 +395,72 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           };
         })
       );
-    } catch {
-      // Ignore if empty/unreachable
     }
 
-    try {
-      const settingsSnap = await getDoc(doc(db, 'admin_settings', 'global'));
-      if (settingsSnap.exists()) {
-        const s = settingsSnap.data();
-        setMonetization({
-          sponsoredApps: Boolean(s.sponsoredApps),
-          featuredListings: Boolean(s.featuredListings),
-          developerPro: Boolean(s.developerPro),
-          advancedAnalytics: Boolean(s.premiumAnalytics),
-          optionalAdvertising: Boolean(s.optionalAdvertising),
-        });
-      }
-    } catch {
-      // Default disabled flags remain active
+    if (settingsResult.status === 'fulfilled' && settingsResult.value.exists()) {
+      const s = settingsResult.value.data();
+      setMonetization({
+        sponsoredApps: Boolean(s.sponsoredApps),
+        featuredListings: Boolean(s.featuredListings),
+        developerPro: Boolean(s.developerPro),
+        advancedAnalytics: Boolean(s.premiumAnalytics),
+        optionalAdvertising: Boolean(s.optionalAdvertising),
+      });
     }
   }, []);
+
+  const loadPublicCatalog = useCallback(async (opts?: { includeDeferred?: boolean }) => {
+    setCatalogLoading(true);
+    setLoadError(null);
+
+    const [catResult, pubResult] = await Promise.allSettled([
+      withTimeout(getDocs(query(collection(db, 'categories'), limit(30))), 8000, 'Categories request timed out'),
+      withTimeout(
+        getDocs(query(collection(db, 'applications'), where('status', '==', 'published'), limit(60))),
+        8000,
+        'Applications request timed out'
+      ),
+    ]);
+
+    if (catResult.status === 'fulfilled' && !catResult.value.empty) {
+      setCategories(
+        catResult.value.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<CategoryItem, 'id'>),
+        }))
+      );
+    } else if (catResult.status === 'fulfilled') {
+      setCategories(SEED_CATEGORIES);
+    } else {
+      setCategories((prev) => (prev.length > 0 ? prev : SEED_CATEGORIES));
+    }
+
+    if (pubResult.status === 'fulfilled') {
+      const pubApps = pubResult.value.docs.map((d) => mapDocToApp(d.id, d.data()));
+      setApps((prev) => {
+        const merged = new Map<string, AppItem>();
+        prev.forEach((a) => {
+          if (a.status !== 'published') merged.set(a.id, a);
+        });
+        pubApps.forEach((a) => merged.set(a.id, a));
+        return Array.from(merged.values());
+      });
+      setLoadError(null);
+    } else {
+      const errMsg =
+        pubResult.reason instanceof Error && pubResult.reason.message.includes('timed out')
+          ? 'Loading apps timed out. Please check your connection and try again.'
+          : 'Unable to load apps right now. Please try again.';
+      console.error('Failed loading public applications:', pubResult.reason);
+      setLoadError(errMsg);
+    }
+
+    setCatalogLoading(false);
+
+    if (opts?.includeDeferred !== false) {
+      void loadDeferredPublicData();
+    }
+  }, [loadDeferredPublicData]);
 
   const loadRoleData = useCallback(async (uid: string, adminFlag: boolean) => {
     try {
@@ -532,113 +555,163 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
   }, [loadPublicCatalog, loadRoleData, checkIsVerifiedAdmin]);
 
-  // Initial Firebase boot & loading screen timing
+  const retryInitialLoad = useCallback(async () => {
+    setLoadError(null);
+    await loadPublicCatalog({ includeDeferred: true });
+    if (auth.currentUser) {
+      const adminFlag = await checkIsVerifiedAdmin(
+        auth.currentUser.uid,
+        auth.currentUser.email,
+        auth.currentUser.emailVerified
+      );
+      setIsAdmin(adminFlag);
+      void loadRoleData(auth.currentUser.uid, adminFlag);
+    }
+  }, [loadPublicCatalog, loadRoleData, checkIsVerifiedAdmin]);
+
+  // Fast, parallel initial boot with 8-second hard timeout (never blocks endlessly)
   useEffect(() => {
     let active = true;
-    const minTimer = new Promise((res) => window.setTimeout(res, 650));
+    const hardTimeoutId = window.setTimeout(() => {
+      if (!active) return;
+      setBootLoading(false);
+      setAuthReady(true);
+    }, 8000);
 
     (async () => {
-      await testConnection();
-      await Promise.all([loadPublicCatalog(), minTimer]);
-      if (active) setBootLoading(false);
+      try {
+        await loadPublicCatalog({ includeDeferred: true });
+      } finally {
+        if (active) {
+          setBootLoading(false);
+        }
+      }
     })();
 
-    const unsub = onAuthStateChanged(auth, async (fbUser) => {
+    let unsub: (() => void) | null = null;
+
+    (async () => {
+      await authPersistenceReady;
       if (!active) return;
-      if (!fbUser) {
-        setCurrentUser(null);
-        setIsAdmin(false);
-        setAuthReady(true);
-        return;
-      }
 
-      const adminFlag = await checkIsVerifiedAdmin(fbUser.uid, fbUser.email, fbUser.emailVerified);
-      const rawName = (fbUser.displayName || fbUser.email?.split('@')[0] || 'Developer').trim().slice(0, 100);
-      const rawUser = (fbUser.email?.split('@')[0] || 'developer')
-        .replace(/[^a-zA-Z0-9_-]/g, '_')
-        .slice(0, 36);
-      const safeUsername = rawUser.length >= 2 ? rawUser : `${rawUser || 'u'}_dev`;
+      unsub = onAuthStateChanged(auth, async (fbUser) => {
+        if (!active) return;
+        if (!fbUser) {
+          setCurrentUser(null);
+          setIsAdmin(false);
+          setAuthReady(true);
+          return;
+        }
 
-      let userAccount: UserAccount = {
-        id: fbUser.uid,
-        fullName: rawName || 'Developer',
-        username: safeUsername,
-        email: fbUser.email || '',
-        role: adminFlag ? 'admin' : 'developer',
-        verified: fbUser.emailVerified,
-        suspended: false,
-        studioName: rawName || 'Independent Studio',
-        bio: '',
-        joinedAt: new Date().toISOString().slice(0, 10),
-        avatarInitials: makeInitials(rawName || fbUser.email || 'ZS'),
-        avatarTone: adminFlag ? '#171B3B' : '#3949AB',
-      };
+        const rawName = (fbUser.displayName || fbUser.email?.split('@')[0] || 'Developer').trim().slice(0, 100);
+        const rawUser = (fbUser.email?.split('@')[0] || 'developer')
+          .replace(/[^a-zA-Z0-9_-]/g, '_')
+          .slice(0, 36);
+        const safeUsername = rawUser.length >= 2 ? rawUser : `${rawUser || 'u'}_dev`;
 
-      try {
+        let userAccount: UserAccount = {
+          id: fbUser.uid,
+          fullName: rawName || 'Developer',
+          username: safeUsername,
+          email: fbUser.email || '',
+          role: 'developer',
+          verified: fbUser.emailVerified,
+          suspended: false,
+          studioName: rawName || 'Independent Studio',
+          bio: '',
+          joinedAt: new Date().toISOString().slice(0, 10),
+          avatarInitials: makeInitials(rawName || fbUser.email || 'ZS'),
+          avatarTone: '#3949AB',
+        };
+
+        // Run admin check and user profile read in parallel with timeout
         const userRef = doc(db, 'users', fbUser.uid);
-        const snap = await getDoc(userRef);
-        if (snap.exists()) {
-          const d = snap.data();
-          userAccount = {
-            ...userAccount,
-            fullName: d.fullName || userAccount.fullName,
-            username: d.username || userAccount.username,
-            role: adminFlag ? 'admin' : d.role === 'user' ? 'user' : 'developer',
-            verified: fbUser.emailVerified || Boolean(d.verified),
-            suspended: Boolean(d.suspended),
-            country: d.country || undefined,
-            joinedAt: formatTs(d.createdAt),
-            avatarInitials: makeInitials(d.fullName || userAccount.fullName),
-          };
-        } else {
-          await setDoc(userRef, {
-            uid: fbUser.uid,
-            fullName: userAccount.fullName,
-            username: userAccount.username,
-            email: userAccount.email,
-            role: 'developer',
-            verified: fbUser.emailVerified,
-            suspended: false,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
-        }
-      } catch (err) {
-        console.error('User profile sync error:', err);
-      }
+        const [adminRes, userRes] = await Promise.allSettled([
+          withTimeout(checkIsVerifiedAdmin(fbUser.uid, fbUser.email, fbUser.emailVerified), 6000),
+          withTimeout(getDoc(userRef), 6000),
+        ]);
 
-      try {
-        const devRef = doc(db, 'developers', fbUser.uid);
-        const devSnap = await getDoc(devRef);
-        if (devSnap.exists()) {
-          const dd = devSnap.data();
-          userAccount.studioName = dd.studioName || userAccount.studioName;
-          userAccount.bio = dd.bio || '';
-          userAccount.website = dd.website || '';
-        } else {
-          await setDoc(devRef, {
-            uid: fbUser.uid,
-            studioName: (userAccount.studioName || userAccount.fullName).slice(0, 100),
-            bio: '',
-            verified: false,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
-        }
-      } catch {
-        // Ignore non-fatal dev profile create
-      }
+        const adminFlag = adminRes.status === 'fulfilled' ? adminRes.value : false;
+        userAccount.role = adminFlag ? 'admin' : 'developer';
+        userAccount.avatarTone = adminFlag ? '#171B3B' : '#3949AB';
 
-      if (!active) return;
-      setCurrentUser(userAccount);
-      setIsAdmin(adminFlag);
-      setAuthReady(true);
-      await loadRoleData(fbUser.uid, adminFlag);
-    });
+        if (userRes.status === 'fulfilled') {
+          const snap = userRes.value;
+          if (snap.exists()) {
+            const d = snap.data();
+            userAccount = {
+              ...userAccount,
+              fullName: d.fullName || userAccount.fullName,
+              username: d.username || userAccount.username,
+              role: adminFlag ? 'admin' : d.role === 'user' ? 'user' : 'developer',
+              verified: fbUser.emailVerified || Boolean(d.verified),
+              suspended: Boolean(d.suspended),
+              country: d.country || undefined,
+              joinedAt: formatTs(d.createdAt),
+              avatarInitials: makeInitials(d.fullName || userAccount.fullName),
+            };
+          } else {
+            // Create missing user doc in the background without blocking authReady
+            void setDoc(userRef, {
+              uid: fbUser.uid,
+              fullName: userAccount.fullName,
+              username: userAccount.username,
+              email: userAccount.email,
+              role: 'developer',
+              verified: fbUser.emailVerified,
+              suspended: false,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            }).catch((err) => console.error('User profile sync error:', err));
+          }
+        }
+
+        if (!active) return;
+        setCurrentUser(userAccount);
+        setIsAdmin(adminFlag);
+        setAuthReady(true);
+
+        // Non-essential enrichment (developer profile & role-specific lists) loads in background
+        void (async () => {
+          try {
+            const devRef = doc(db, 'developers', fbUser.uid);
+            const devSnap = await withTimeout(getDoc(devRef), 6000);
+            if (!active) return;
+            if (devSnap.exists()) {
+              const dd = devSnap.data();
+              setCurrentUser((prev) =>
+                prev && prev.id === fbUser.uid
+                  ? {
+                      ...prev,
+                      studioName: dd.studioName || prev.studioName,
+                      bio: dd.bio || '',
+                      website: dd.website || '',
+                    }
+                  : prev
+              );
+            } else {
+              void setDoc(devRef, {
+                uid: fbUser.uid,
+                studioName: (userAccount.studioName || userAccount.fullName).slice(0, 100),
+                bio: '',
+                verified: false,
+                createdAt: serverTimestamp(),
+                updatedAt: serverTimestamp(),
+              }).catch(() => {});
+            }
+          } catch {
+            // Ignore non-fatal dev profile read
+          }
+        })();
+
+        void loadRoleData(fbUser.uid, adminFlag);
+      });
+    })();
 
     return () => {
       active = false;
-      unsub();
+      window.clearTimeout(hardTimeoutId);
+      if (unsub) unsub();
     };
   }, [loadPublicCatalog, loadRoleData, checkIsVerifiedAdmin]);
 
@@ -646,8 +719,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const login = useCallback(
     async (email: string, password: string) => {
       try {
+        await authPersistenceReady;
         const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
-        const adminFlag = cred.user.email === ADMIN_EMAIL && cred.user.emailVerified;
+        const adminFlag = await checkIsVerifiedAdmin(
+          cred.user.uid,
+          cred.user.email,
+          cred.user.emailVerified
+        );
+        setPendingVerifyEmail(null);
+        setIsAdmin(adminFlag);
         notify('success', 'Signed in to Zex Store', adminFlag ? 'Admin access granted.' : 'Welcome back.');
         const acc: UserAccount = {
           id: cred.user.uid,
@@ -661,18 +741,26 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           avatarInitials: makeInitials(cred.user.displayName || email),
           avatarTone: adminFlag ? '#171B3B' : '#3949AB',
         };
+        setCurrentUser((prev) => (prev?.id === acc.id ? prev : acc));
         return { ok: true, user: acc };
       } catch (err) {
         return { ok: false, error: formatFirebaseAuthError(err) };
       }
     },
-    [notify]
+    [notify, checkIsVerifiedAdmin]
   );
 
   const loginWithGoogle = useCallback(async () => {
     try {
+      await authPersistenceReady;
       const cred = await signInWithPopup(auth, googleProvider);
-      const adminFlag = cred.user.email === ADMIN_EMAIL && cred.user.emailVerified;
+      const adminFlag = await checkIsVerifiedAdmin(
+        cred.user.uid,
+        cred.user.email,
+        cred.user.emailVerified
+      );
+      setPendingVerifyEmail(null);
+      setIsAdmin(adminFlag);
       notify('success', `Welcome, ${cred.user.displayName || 'Developer'}`, 'Signed in with Google.');
       const acc: UserAccount = {
         id: cred.user.uid,
@@ -686,20 +774,21 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         avatarInitials: makeInitials(cred.user.displayName || 'ZS'),
         avatarTone: adminFlag ? '#171B3B' : '#3949AB',
       };
+      setCurrentUser((prev) => (prev?.id === acc.id ? prev : acc));
       return { ok: true, user: acc };
     } catch (err) {
       return { ok: false, error: formatFirebaseAuthError(err) };
     }
-  }, [notify]);
+  }, [notify, checkIsVerifiedAdmin]);
 
   const demoLogin = useCallback(
     async (_role: 'developer' | 'admin') => {
       const res = await loginWithGoogle();
       if (res.ok) {
         if (res.user?.role === 'admin' && _role === 'admin') {
-          navigate({ page: 'admin', tab: 'overview' });
+          navigate({ page: 'admin', tab: 'overview' }, { replace: true });
         } else {
-          navigate({ page: 'dashboard', tab: 'overview' });
+          navigate({ page: 'dashboard', tab: 'overview' }, { replace: true });
         }
       } else if (res.error) {
         notify('error', 'Sign-in cancelled', res.error);
@@ -711,6 +800,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const signup = useCallback(
     async (data: { fullName: string; username: string; email: string; password: string }) => {
       try {
+        await authPersistenceReady;
         const cred = await createUserWithEmailAndPassword(auth, data.email.trim(), data.password);
         const safeFullName = (data.fullName.trim() || data.email.trim().split('@')[0] || 'Developer').slice(0, 100);
         const rawUser = data.username.trim().replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 36);
@@ -792,7 +882,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setIsAdmin(adminFlag);
         setPendingVerifyEmail(null);
         notify('success', 'Email verified', 'Your developer account is ready.');
-        navigate({ page: 'auth', mode: 'verify-success' });
+        navigate({ page: 'auth', mode: 'verify-success' }, { replace: true });
       } else {
         notify('info', 'Not verified yet', 'Click the link in your inbox, then tap check again.');
       }
@@ -825,11 +915,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     await signOut(auth);
     setCurrentUser(null);
     setIsAdmin(false);
+    setPendingVerifyEmail(null);
     setUsers([]);
     setReports([]);
     setApps((prev) => prev.filter((a) => a.status === 'published'));
     notify('info', 'Signed out');
-    navigate({ page: 'home' });
+    navigate({ page: 'home' }, { replace: true });
   }, [navigate, notify]);
 
   const updateCurrentProfile = useCallback(
@@ -905,11 +996,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [currentUser, notify]
   );
 
-  // ---------- Storage Upload ----------
+  // ---------- Storage Upload (lazy-loaded) ----------
   const uploadApkToStorage = useCallback(
     async (file: File, appId: string, onProgress: (pct: number) => void) => {
       const uid = auth.currentUser?.uid;
       if (!uid) throw new Error('Please sign in to upload APK files.');
+      const { storage, ref, uploadBytesResumable, getDownloadURL } = await getStorageClient();
       const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
       const path = `apks/${uid}/${appId}/${safeName}`;
       const storageRef = ref(storage, path);
@@ -937,6 +1029,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const uploadIconToStorage = useCallback(async (file: File, appId: string) => {
     const uid = auth.currentUser?.uid;
     if (!uid) throw new Error('Sign in required.');
+    const { storage, ref, uploadBytesResumable, getDownloadURL } = await getStorageClient();
     const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
     const storageRef = ref(storage, `media/${uid}/${appId}/${safeName}`);
     await uploadBytesResumable(storageRef, file, { contentType: file.type || 'image/png' });
@@ -1698,6 +1791,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       route,
       navigate,
       bootLoading,
+      catalogLoading,
+      loadError,
       authReady,
       isAdmin,
       users,
@@ -1714,6 +1809,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       notify,
       dismissToast,
       refreshData,
+      retryInitialLoad,
       login,
       loginWithGoogle,
       demoLogin,
@@ -1755,6 +1851,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       route,
       navigate,
       bootLoading,
+      catalogLoading,
+      loadError,
       authReady,
       isAdmin,
       users,
@@ -1771,6 +1869,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       notify,
       dismissToast,
       refreshData,
+      retryInitialLoad,
       login,
       loginWithGoogle,
       demoLogin,

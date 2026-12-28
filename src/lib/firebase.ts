@@ -1,16 +1,61 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider } from 'firebase/auth';
+import {
+  browserLocalPersistence,
+  getAuth,
+  GoogleAuthProvider,
+  setPersistence,
+} from 'firebase/auth';
 import { collection, getDocsFromServer, getFirestore, limit, query } from 'firebase/firestore';
-import { getStorage } from 'firebase/storage';
 import firebaseConfig from '../../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
 
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
-export const storage = getStorage(app);
+export const authPersistenceReady: Promise<void> = setPersistence(
+  auth,
+  browserLocalPersistence
+).catch((err) => {
+  console.warn('Could not enable browserLocalPersistence:', err);
+});
 export const googleProvider = new GoogleAuthProvider();
 export const ADMIN_EMAIL = 'shivraj123hi@gmail.com';
+
+let storageModulePromise: Promise<typeof import('firebase/storage')> | null = null;
+export async function getStorageClient() {
+  if (!storageModulePromise) {
+    storageModulePromise = import('firebase/storage');
+  }
+  const mod = await storageModulePromise;
+  return {
+    storage: mod.getStorage(app),
+    ref: mod.ref,
+    uploadBytesResumable: mod.uploadBytesResumable,
+    getDownloadURL: mod.getDownloadURL,
+  };
+}
+
+export function withTimeout<T>(
+  promise: Promise<T>,
+  ms: number,
+  message = 'Request timed out'
+): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = window.setTimeout(() => {
+      reject(new Error(message));
+    }, ms);
+    promise.then(
+      (value) => {
+        window.clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        window.clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
 
 export enum OperationType {
   CREATE = 'create',

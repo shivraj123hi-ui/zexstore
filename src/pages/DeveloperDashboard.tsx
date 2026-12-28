@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   BarChart3,
@@ -23,7 +23,9 @@ import {
 import { formatDownloads } from '../data/seedData';
 import { useStore } from '../context/StoreContext';
 import { AppItem, DashboardTab } from '../types/store';
-import { UploadAppWizard } from '../components/dashboard/UploadAppWizard';
+const UploadAppWizard = lazy(() =>
+  import('../components/dashboard/UploadAppWizard').then((m) => ({ default: m.UploadAppWizard }))
+);
 import {
   AppIcon,
   Button,
@@ -577,7 +579,15 @@ export function DeveloperDashboard({ tab }: { tab: DashboardTab }) {
 
           {/* UPLOAD NEW APP */}
           {tab === 'upload' && (
-            <UploadAppWizard onFinish={() => navigate({ page: 'dashboard', tab: 'apps' })} />
+            <Suspense
+              fallback={
+                <div className="flex min-h-[260px] items-center justify-center rounded-2xl border border-[#E5E8F2] bg-white">
+                  <div className="h-7 w-7 animate-spin rounded-full border-2 border-[#3949AB] border-t-transparent" />
+                </div>
+              }
+            >
+              <UploadAppWizard onFinish={() => navigate({ page: 'dashboard', tab: 'apps' })} />
+            </Suspense>
           )}
 
           {/* DOWNLOADS */}

@@ -315,10 +315,12 @@ export function AppIcon({
   app,
   size = 'md',
   className = '',
+  priority = false,
 }: {
   app: Pick<AppItem, 'name' | 'iconUrl' | 'iconScale' | 'iconVectorKey'>;
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
   className?: string;
+  priority?: boolean;
 }) {
   const [failed, setFailed] = useState(false);
   const sizes = {
@@ -337,6 +339,9 @@ export function AppIcon({
         <img
           src={app.iconUrl}
           alt={`${app.name} app icon`}
+          loading={priority ? 'eager' : 'lazy'}
+          decoding="async"
+          fetchPriority={priority ? 'high' : 'auto'}
           referrerPolicy="no-referrer"
           onError={() => setFailed(true)}
           className="h-full w-full object-cover"

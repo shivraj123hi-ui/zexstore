@@ -3,28 +3,64 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
+import { RefreshCw } from 'lucide-react';
 import { StoreProvider, useStore } from './context/StoreContext';
 import { AppShell } from './components/layout/AppShell';
 import { LoadingScreen } from './components/ui/LoadingScreen';
 import { ToastContainer } from './components/ui/Primitives';
 import { HomePage } from './pages/HomePage';
-import { ExplorePage } from './pages/ExplorePage';
-import { CategoriesPage } from './pages/CategoriesPage';
-import { DevelopersPage } from './pages/DevelopersPage';
-import { AppDetailPage } from './pages/AppDetailPage';
-import { AuthPage } from './pages/AuthPages';
-import { DeveloperDashboard } from './pages/DeveloperDashboard';
-import { AdminDashboard } from './pages/AdminDashboard';
-import { InfoPage } from './pages/InfoPages';
+
+const ExplorePage = lazy(() =>
+  import('./pages/ExplorePage').then((m) => ({ default: m.ExplorePage }))
+);
+const CategoriesPage = lazy(() =>
+  import('./pages/CategoriesPage').then((m) => ({ default: m.CategoriesPage }))
+);
+const DevelopersPage = lazy(() =>
+  import('./pages/DevelopersPage').then((m) => ({ default: m.DevelopersPage }))
+);
+const AppDetailPage = lazy(() =>
+  import('./pages/AppDetailPage').then((m) => ({ default: m.AppDetailPage }))
+);
+const AuthPage = lazy(() =>
+  import('./pages/AuthPages').then((m) => ({ default: m.AuthPage }))
+);
+const DeveloperDashboard = lazy(() =>
+  import('./pages/DeveloperDashboard').then((m) => ({ default: m.DeveloperDashboard }))
+);
+const AdminDashboard = lazy(() =>
+  import('./pages/AdminDashboard').then((m) => ({ default: m.AdminDashboard }))
+);
+const InfoPage = lazy(() =>
+  import('./pages/InfoPages').then((m) => ({ default: m.InfoPage }))
+);
+
+function RouteFallback() {
+  return (
+    <div className="flex min-h-[40vh] items-center justify-center p-8">
+      <div className="h-7 w-7 animate-spin rounded-full border-2 border-[#3949AB] border-t-transparent" />
+    </div>
+  );
+}
 
 function AppRouter() {
-  const { route, toasts, dismissToast, bootLoading } = useStore();
+  const {
+    route,
+    toasts,
+    dismissToast,
+    bootLoading,
+    authReady,
+    loadError,
+    catalogLoading,
+    retryInitialLoad,
+  } = useStore();
 
-  let content: React.ReactNode;
   const isStandalone =
     route.page === 'auth' || route.page === 'dashboard' || route.page === 'admin';
+  const showBootSplash = isStandalone ? !authReady : bootLoading;
 
+  let content: React.ReactNode;
   switch (route.page) {
     case 'home':
       content = <HomePage />;
@@ -55,10 +91,35 @@ function AppRouter() {
       break;
   }
 
+  const retryBanner =
+    loadError && !showBootSplash ? (
+      <div className="mx-auto max-w-6xl px-3.5 sm:px-6 pt-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#FDE68A] bg-[#FFFBEB] px-4 py-3 text-xs text-[#92400E]">
+          <span>{loadError}</span>
+          <button
+            type="button"
+            onClick={() => void retryInitialLoad()}
+            disabled={catalogLoading}
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#171B3B] px-3.5 py-1.5 text-[11px] font-semibold text-white hover:bg-[#3949AB] disabled:opacity-60 cursor-pointer"
+          >
+            <RefreshCw className={`h-3 w-3 ${catalogLoading ? 'animate-spin' : ''}`} />
+            {catalogLoading ? 'Retrying...' : 'Retry'}
+          </button>
+        </div>
+      </div>
+    ) : null;
+
   return (
     <div className="min-h-screen bg-[#F5F6FC] text-[#171B3B]">
-      <LoadingScreen visible={bootLoading} />
-      {isStandalone ? content : <AppShell>{content}</AppShell>}
+      <LoadingScreen visible={showBootSplash} />
+      {isStandalone ? (
+        !showBootSplash && <Suspense fallback={<RouteFallback />}>{content}</Suspense>
+      ) : (
+        <AppShell>
+          {retryBanner}
+          <Suspense fallback={<RouteFallback />}>{content}</Suspense>
+        </AppShell>
+      )}
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
     </div>
   );

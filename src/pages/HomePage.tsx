@@ -107,6 +107,7 @@ export function HomePage() {
                       <AppIcon
                         app={activeSpotlight}
                         size="xl"
+                        priority
                         className="rounded-[22px] border-white/15 shadow-lg"
                       />
                     </button>

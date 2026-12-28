@@ -15,6 +15,9 @@ import { Button, Input, ZexLogo } from '../components/ui/Primitives';
 
 export function AuthPage({ mode }: { mode: AuthMode }) {
   const {
+    currentUser,
+    isAdmin,
+    authReady,
     navigate,
     login,
     loginWithGoogle,
@@ -46,6 +49,22 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
     setForgotSent(false);
   }, [mode]);
 
+  const shouldRedirectAway =
+    authReady &&
+    !!currentUser &&
+    !submitting &&
+    !pendingVerifyEmail &&
+    (mode === 'login' || mode === 'signup' || mode === 'forgot-password' || mode === 'reset-password');
+
+  useEffect(() => {
+    if (!shouldRedirectAway) return;
+    if (isAdmin || currentUser?.role === 'admin') {
+      navigate({ page: 'admin', tab: 'overview' }, { replace: true });
+    } else {
+      navigate({ page: 'dashboard', tab: 'overview' }, { replace: true });
+    }
+  }, [shouldRedirectAway, isAdmin, currentUser?.role, navigate]);
+
   const passwordScore = (() => {
     let score = 0;
     if (password.length >= 8) score++;
@@ -59,16 +78,17 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
     resetMessages();
     setSubmitting(true);
     const res = await loginWithGoogle();
-    setSubmitting(false);
     if (!res.ok) {
+      setSubmitting(false);
       setFormError(res.error || 'Google sign-in failed.');
       return;
     }
     if (res.user?.role === 'admin') {
-      navigate({ page: 'admin', tab: 'overview' });
+      navigate({ page: 'admin', tab: 'overview' }, { replace: true });
     } else {
-      navigate({ page: 'dashboard', tab: 'overview' });
+      navigate({ page: 'dashboard', tab: 'overview' }, { replace: true });
     }
+    setSubmitting(false);
   };
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -87,16 +107,17 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
     }
     setSubmitting(true);
     const res = await login(email, password);
-    setSubmitting(false);
     if (!res.ok) {
+      setSubmitting(false);
       setFormError(res.error || 'Could not sign in.');
       return;
     }
     if (res.user?.role === 'admin') {
-      navigate({ page: 'admin', tab: 'overview' });
+      navigate({ page: 'admin', tab: 'overview' }, { replace: true });
     } else {
-      navigate({ page: 'dashboard', tab: 'overview' });
+      navigate({ page: 'dashboard', tab: 'overview' }, { replace: true });
     }
+    setSubmitting(false);
   };
 
   const handleSignup = async (e: React.FormEvent) => {
@@ -126,12 +147,13 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
       email: email.trim(),
       password,
     });
-    setSubmitting(false);
     if (!res.ok) {
+      setSubmitting(false);
       setFormError(res.error || 'Unable to create account.');
       return;
     }
-    navigate({ page: 'auth', mode: 'verify-email' });
+    navigate({ page: 'auth', mode: 'verify-email' }, { replace: true });
+    setSubmitting(false);
   };
 
   const handleForgot = async (e: React.FormEvent) => {
@@ -150,6 +172,17 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
     }
     setForgotSent(true);
   };
+
+  if (!authReady || shouldRedirectAway) {
+    return (
+      <div className="min-h-screen bg-[#F5F6FC] flex flex-col items-center justify-center gap-3 p-6">
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#3949AB] border-t-transparent" />
+        <p className="text-xs font-medium text-[#747B96]">
+          {shouldRedirectAway ? 'Redirecting to your account...' : 'Checking authentication status...'}
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#F5F6FC] flex flex-col lg:grid lg:grid-cols-12">
@@ -471,7 +504,10 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
                 <p className="text-sm text-[#747B96]">
                   Your Zex Store developer account is verified and ready to publish APKs.
                 </p>
-                <Button className="w-full" onClick={() => navigate({ page: 'dashboard', tab: 'upload' })}>
+                <Button
+                  className="w-full"
+                  onClick={() => navigate({ page: 'dashboard', tab: 'upload' }, { replace: true })}
+                >
                   Upload New App
                 </Button>
               </div>

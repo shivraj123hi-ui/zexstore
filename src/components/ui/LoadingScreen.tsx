@@ -1,9 +1,17 @@
 import React from 'react';
 
-export function LoadingScreen({ visible }: { visible: boolean }) {
+export function LoadingScreen({
+  visible,
+  error,
+  onRetry,
+}: {
+  visible: boolean;
+  error?: string | null;
+  onRetry?: () => void;
+}) {
   return (
     <div
-      className={`fixed inset-0 z-[100] flex flex-col items-center justify-center transition-opacity duration-500 ${
+      className={`fixed inset-0 z-[100] flex flex-col items-center justify-center transition-opacity duration-300 ${
         visible ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
       }`}
       style={{
@@ -11,7 +19,7 @@ export function LoadingScreen({ visible }: { visible: boolean }) {
       }}
       aria-hidden={!visible}
     >
-      <div className="flex flex-col items-center gap-5 px-6">
+      <div className="flex flex-col items-center gap-5 px-6 text-center">
         <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-white shadow-2xl shadow-black/25">
           <svg viewBox="0 0 28 28" className="h-10 w-10" fill="none" aria-hidden="true">
             <path d="M6.5 7.5H21.5L17.2 12.2H6.5V7.5Z" fill="#171B3B" />
@@ -24,9 +32,22 @@ export function LoadingScreen({ visible }: { visible: boolean }) {
           Zex Store
         </h1>
 
-        <div className="mt-2 h-1 w-28 overflow-hidden rounded-full bg-white/20">
-          <div className="h-full w-1/2 rounded-full bg-[#B7BBD8] animate-loading-bar" />
-        </div>
+        {error && onRetry ? (
+          <div className="mt-1 flex flex-col items-center gap-3">
+            <p className="max-w-xs text-xs text-white/85">{error}</p>
+            <button
+              type="button"
+              onClick={onRetry}
+              className="rounded-full bg-white px-5 py-2 text-xs font-bold text-[#171B3B] hover:bg-[#EEF0FF] active:scale-95 transition-all cursor-pointer"
+            >
+              Retry
+            </button>
+          </div>
+        ) : (
+          <div className="mt-2 h-1 w-28 overflow-hidden rounded-full bg-white/20">
+            <div className="h-full w-1/2 rounded-full bg-[#B7BBD8] animate-loading-bar" />
+          </div>
+        )}
       </div>
     </div>
   );
