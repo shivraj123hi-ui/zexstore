@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { safeExternalUrl } from '../../lib/firebase';
 import { AppItem, AppScreenshotSpec } from '../../types/store';
 
 export function ScreenshotPreview({
@@ -10,6 +11,13 @@ export function ScreenshotPreview({
   app: Pick<AppItem, 'name' | 'versionName' | 'category'>;
   className?: string;
 }) {
+  const [imgFailed, setImgFailed] = useState(false);
+  const safeImageUrl = safeExternalUrl(spec.imageUrl);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [spec.imageUrl]);
+
   const palettes = {
     light: { bg: 'bg-[#F8FAFC]', surface: 'bg-white', text: 'text-[#171B3B]', muted: 'text-[#747B96]', accent: 'bg-[#3949AB]', border: 'border-[#E5E8F2]' },
     dark: { bg: 'bg-[#11131A]', surface: 'bg-[#1C1F2A]', text: 'text-white', muted: 'text-[#94A3B8]', accent: 'bg-[#6C7CFF]', border: 'border-white/10' },
@@ -19,6 +27,24 @@ export function ScreenshotPreview({
     slate: { bg: 'bg-[#1E293B]', surface: 'bg-[#283548]', text: 'text-white', muted: 'text-[#CBD5E1]', accent: 'bg-[#6C7CFF]', border: 'border-white/10' },
   };
   const p = palettes[spec.theme] || palettes.light;
+
+  if (safeImageUrl && !imgFailed) {
+    return (
+      <div
+        className={`relative aspect-[10/16] w-full overflow-hidden rounded-xl border ${p.border} ${p.bg} select-none ${className}`}
+      >
+        <img
+          src={safeImageUrl}
+          alt={`${app.name} — ${spec.title}`}
+          loading="lazy"
+          decoding="async"
+          referrerPolicy="no-referrer"
+          onError={() => setImgFailed(true)}
+          className="h-full w-full object-cover"
+        />
+      </div>
+    );
+  }
 
   return (
     <div

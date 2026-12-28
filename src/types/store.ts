@@ -119,6 +119,10 @@ export interface AppItem {
   lastUpdated: string;
   publishedAt: string;
   ownershipConfirmed: boolean;
+  tags?: string[];
+  safetyNote?: string;
+  privacyPolicyUrl?: string;
+  supportEmail?: string;
 }
 
 export interface AppReport {
@@ -181,14 +185,15 @@ export type AdminTab =
 
 export type RouteView =
   | { page: 'home' }
-  | { page: 'explore'; category?: string; query?: string }
+  | { page: 'explore'; category?: string; query?: string; sort?: 'popular' | 'latest' | 'rated' | 'name' }
   | { page: 'categories' }
   | { page: 'developers' }
   | { page: 'app'; appId: string }
   | { page: 'auth'; mode: AuthMode }
   | { page: 'dashboard'; tab: DashboardTab; editAppId?: string }
   | { page: 'admin'; tab: AdminTab }
-  | { page: 'info'; section: 'about' | 'help' | 'contact' | 'terms' | 'privacy' };
+  | { page: 'info'; section: 'about' | 'help' | 'contact' | 'terms' | 'privacy' }
+  | { page: 'how-to-install' };
 
 export interface ToastItem {
   id: string;

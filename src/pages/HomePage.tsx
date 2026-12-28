@@ -1,25 +1,22 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
+  ArrowRight,
   BookOpen,
   Briefcase,
   Camera,
   ChevronLeft,
   ChevronRight,
   Code2,
-  Download,
   Gamepad2,
   Headphones,
   Shield,
-  Star,
   Sun,
   Wallet,
   Wrench,
 } from 'lucide-react';
-import { formatDownloads } from '../data/seedData';
 import { useStore } from '../context/StoreContext';
-import { CategoryItem } from '../types/store';
+import { AppItem, CategoryItem } from '../types/store';
 import { AppCard } from '../components/ui/AppCard';
-import { AppIcon } from '../components/ui/Primitives';
 
 const CATEGORY_ICONS: Record<CategoryItem['iconKey'], React.ComponentType<{ className?: string }>> = {
   productivity: Briefcase,
@@ -34,269 +31,278 @@ const CATEGORY_ICONS: Record<CategoryItem['iconKey'], React.ComponentType<{ clas
   development: Code2,
 };
 
+function AppCarouselSection({
+  title,
+  meta,
+  apps,
+  actionLabel,
+  onAction,
+}: {
+  title: string;
+  meta?: string;
+  apps: AppItem[];
+  actionLabel?: string;
+  onAction?: () => void;
+}) {
+  const railRef = useRef<HTMLDivElement>(null);
+
+  const scrollRail = (direction: -1 | 1) => {
+    if (!railRef.current) return;
+    railRef.current.scrollBy({ left: direction * 360, behavior: 'smooth' });
+  };
+
+  if (apps.length === 0) return null;
+
+  return (
+    <section className="space-y-3">
+      <div className="flex items-center justify-between gap-3 px-0.5">
+        <div className="flex items-baseline gap-2.5 min-w-0">
+          <h2 className="truncate font-[var(--font-display)] text-lg sm:text-xl font-extrabold tracking-tight text-[#171B3B] dark:text-[#EEF0FA]">
+            {title}
+          </h2>
+          {meta && (
+            <span className="shrink-0 text-xs font-medium text-[#747B96] dark:text-[#9CA3C4] tabular-nums">
+              {meta}
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          {onAction && actionLabel && (
+            <button
+              type="button"
+              onClick={onAction}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[#3949AB] hover:text-[#171B3B] dark:text-[#98A4FF] dark:hover:text-white transition-colors cursor-pointer mr-1"
+            >
+              <span>{actionLabel}</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          )}
+          <div className="hidden sm:flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => scrollRail(-1)}
+              aria-label={`Scroll ${title} left`}
+              className="flex h-7 w-7 items-center justify-center rounded-full border border-[#E5E8F2] bg-white text-[#747B96] hover:border-[#B7BBD8] hover:text-[#171B3B] dark:border-[#24294A] dark:bg-[#141830] dark:text-[#9CA3C4] dark:hover:text-white transition-colors cursor-pointer"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollRail(1)}
+              aria-label={`Scroll ${title} right`}
+              className="flex h-7 w-7 items-center justify-center rounded-full border border-[#E5E8F2] bg-white text-[#747B96] hover:border-[#B7BBD8] hover:text-[#171B3B] dark:border-[#24294A] dark:bg-[#141830] dark:text-[#9CA3C4] dark:hover:text-white transition-colors cursor-pointer"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div
+        ref={railRef}
+        className="flex gap-3 overflow-x-auto no-scrollbar snap-x snap-mandatory pb-1 -mx-3.5 px-3.5 sm:mx-0 sm:px-0"
+      >
+        {apps.map((app) => (
+          <AppCard key={app.id} app={app} variant="tile" />
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export function HomePage() {
-  const { apps, categories, getAppRating, navigate, recordDownload } = useStore();
+  const { apps, categories, getAppRating, navigate } = useStore();
   const [selectedChip, setSelectedChip] = useState<string>('For you');
-  const [spotlightIndex, setSpotlightIndex] = useState(0);
 
   const publishedApps = useMemo(() => apps.filter((a) => a.status === 'published'), [apps]);
-  const featuredApps = useMemo(() => {
-    const f = publishedApps.filter((a) => a.featured);
-    return f.length > 0 ? f : publishedApps.slice(0, 4);
-  }, [publishedApps]);
-
-  const activeSpotlight = featuredApps.length > 0 ? featuredApps[spotlightIndex % featuredApps.length] : null;
-  const spotlightRating = activeSpotlight ? getAppRating(activeSpotlight.id) : { avg: 0, count: 0 };
 
   const visibleCategories = useMemo(
     () => categories.filter((c) => c.visible),
     [categories]
   );
 
-  const chipList = ['For you', 'Top charts', ...visibleCategories.slice(0, 7).map((c) => c.name)];
-
-  const rankedApps = useMemo(() => {
-    const base =
-      selectedChip === 'For you' || selectedChip === 'Top charts'
-        ? publishedApps
-        : publishedApps.filter((a) => a.category === selectedChip);
-    return [...base].sort((a, b) => b.downloads - a.downloads).slice(0, 6);
-  }, [publishedApps, selectedChip]);
-
-  const freshReleases = useMemo(
-    () => [...publishedApps].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt)),
-    [publishedApps]
+  const chipList = useMemo(
+    () => ['For you', 'Top charts', ...visibleCategories.map((c) => c.name)],
+    [visibleCategories]
   );
 
+  const filteredPool = useMemo(() => {
+    if (selectedChip === 'For you' || selectedChip === 'Top charts') {
+      return publishedApps;
+    }
+    return publishedApps.filter((a) => a.category === selectedChip);
+  }, [publishedApps, selectedChip]);
+
+  const topRatedApps = useMemo(() => {
+    return [...filteredPool]
+      .sort((a, b) => {
+        const diff = getAppRating(b.id).avg - getAppRating(a.id).avg;
+        return diff !== 0 ? diff : b.downloads - a.downloads;
+      })
+      .slice(0, 12);
+  }, [filteredPool, getAppRating]);
+
+  const featuredAndLatestApps = useMemo(() => {
+    return [...filteredPool]
+      .sort((a, b) => {
+        if (Boolean(b.featured) !== Boolean(a.featured)) return b.featured ? 1 : -1;
+        return b.publishedAt.localeCompare(a.publishedAt);
+      })
+      .slice(0, 12);
+  }, [filteredPool]);
+
+  const trendingApps = useMemo(() => {
+    return [...filteredPool]
+      .sort((a, b) => {
+        if (Boolean(b.trending) !== Boolean(a.trending)) return b.trending ? 1 : -1;
+        return b.downloads - a.downloads;
+      })
+      .slice(0, 12);
+  }, [filteredPool]);
+
+  const isCategoryFilter = selectedChip !== 'For you' && selectedChip !== 'Top charts';
+
   return (
-    <div className="mx-auto max-w-6xl px-3.5 sm:px-6 pt-3 sm:pt-5 space-y-7">
-      {/* Native Scrollable Category Chip Strip */}
-      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 -mx-3.5 px-3.5 sm:mx-0 sm:px-0">
-        {chipList.map((chip) => {
-          const active = selectedChip === chip;
-          return (
-            <button
-              key={chip}
-              type="button"
-              onClick={() => setSelectedChip(chip)}
-              className={`rounded-full px-4 py-2 text-xs font-semibold whitespace-nowrap shrink-0 transition-all active:scale-95 cursor-pointer ${
-                active
-                  ? 'bg-[#171B3B] text-white'
-                  : 'bg-white text-[#747B96] border border-[#E5E8F2] hover:text-[#171B3B]'
-              }`}
-            >
-              {chip}
-            </button>
-          );
-        })}
+    <div className="mx-auto max-w-6xl px-3.5 sm:px-6 pt-5 sm:pt-7 space-y-7">
+      {/* Compact Bold Hero Header + Quick Filter Chips */}
+      <div className="space-y-4">
+        <div className="flex flex-col gap-1">
+          <h1 className="font-[var(--font-display)] text-2xl sm:text-3xl font-extrabold tracking-tight text-[#171B3B] dark:text-[#EEF0FA]">
+            Discover Apps
+          </h1>
+          <p className="text-xs sm:text-sm text-[#747B96] dark:text-[#9CA3C4]">
+            Direct, independent Android APK releases curated on Zex Store.
+          </p>
+        </div>
+
+        <div
+          className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 -mx-3.5 px-3.5 sm:mx-0 sm:px-0"
+          role="tablist"
+          aria-label="Quick app filters"
+        >
+          {chipList.map((chip) => {
+            const active = selectedChip === chip;
+            return (
+              <button
+                key={chip}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setSelectedChip(chip)}
+                className={`rounded-full px-4 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-all active:scale-95 cursor-pointer ${
+                  active
+                    ? 'bg-[#171B3B] text-white dark:bg-[#6C7CFF] dark:text-[#0D1022]'
+                    : 'bg-white text-[#747B96] border border-[#E5E8F2] hover:border-[#B7BBD8] hover:text-[#171B3B] dark:bg-[#141830] dark:border-[#24294A] dark:text-[#9CA3C4] dark:hover:text-[#EEF0FA]'
+                }`}
+              >
+                {chip}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
+      {/* Structured Horizontal App Carousels */}
       {publishedApps.length > 0 && (
-        <>
-          {/* Spotlight App Banner Carousel */}
-          {activeSpotlight && (
-            <section className="relative">
-              <div className="rounded-3xl bg-[#171B3B] p-5 sm:p-7 text-white">
-                <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="flex items-start gap-4 min-w-0">
-                    <button
-                      type="button"
-                      onClick={() => navigate({ page: 'app', appId: activeSpotlight.id })}
-                      className="cursor-pointer shrink-0"
-                    >
-                      <AppIcon
-                        app={activeSpotlight}
-                        size="xl"
-                        priority
-                        className="rounded-[22px] border-white/15 shadow-lg"
-                      />
-                    </button>
-                    <div className="min-w-0">
-                      <p className="text-[11px] font-semibold text-[#B7BBD8]">
-                        Featured · {activeSpotlight.category}
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => navigate({ page: 'app', appId: activeSpotlight.id })}
-                        className="mt-1 block truncate font-[var(--font-display)] text-2xl sm:text-3xl font-extrabold tracking-tight text-white hover:underline text-left cursor-pointer"
-                      >
-                        {activeSpotlight.name}
-                      </button>
-                      <p className="mt-1 text-xs sm:text-sm text-[#B7BBD8] line-clamp-2 max-w-md">
-                        {activeSpotlight.shortDescription}
-                      </p>
-                      <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs text-white/80 tabular-nums">
-                        {spotlightRating.count > 0 && (
-                          <span className="inline-flex items-center gap-1 font-semibold text-white">
-                            <Star className="h-3.5 w-3.5 fill-[#F59E0B] text-[#F59E0B]" />
-                            {spotlightRating.avg}
-                          </span>
-                        )}
-                        <span aria-hidden="true">·</span>
-                        <span>{formatDownloads(activeSpotlight.downloads)} downloads</span>
-                        <span aria-hidden="true">·</span>
-                        <span className="font-[var(--font-mono)]">{activeSpotlight.apkSizeMB} MB</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Direct Download — No login, no confirmation dialog */}
-                  <div className="flex items-center gap-2.5 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => recordDownload(activeSpotlight.id)}
-                      className="inline-flex flex-1 sm:flex-initial items-center justify-center gap-2 rounded-full bg-white px-6 py-2.5 text-sm font-bold text-[#171B3B] hover:bg-[#EEF0FF] active:scale-95 transition-all cursor-pointer"
-                    >
-                      <Download className="h-4 w-4" />
-                      Download
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => navigate({ page: 'app', appId: activeSpotlight.id })}
-                      className="rounded-full border border-white/25 px-4 py-2.5 text-xs font-semibold text-white hover:bg-white/10 active:scale-95 transition-all cursor-pointer"
-                    >
-                      Details
-                    </button>
-                  </div>
-                </div>
-
-                {featuredApps.length > 1 && (
-                  <div className="mt-5 flex items-center justify-between border-t border-white/10 pt-3.5">
-                    <div className="flex items-center gap-1.5">
-                      {featuredApps.map((fa, idx) => (
-                        <button
-                          key={fa.id}
-                          type="button"
-                          onClick={() => setSpotlightIndex(idx)}
-                          aria-label={`Show ${fa.name}`}
-                          className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                            idx === spotlightIndex % featuredApps.length
-                              ? 'w-6 bg-white'
-                              : 'w-1.5 bg-white/30 hover:bg-white/50'
-                          }`}
-                        />
-                      ))}
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setSpotlightIndex((i) => (i - 1 + featuredApps.length) % featuredApps.length)
-                        }
-                        aria-label="Previous featured app"
-                        className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 cursor-pointer"
-                      >
-                        <ChevronLeft className="h-4 w-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setSpotlightIndex((i) => (i + 1) % featuredApps.length)}
-                        aria-label="Next featured app"
-                        className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 cursor-pointer"
-                      >
-                        <ChevronRight className="h-4 w-4" />
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </section>
-          )}
-
-          {/* Top Charts Ranked List */}
-          <section>
-            <div className="flex items-center justify-between mb-2.5 px-1">
-              <h2 className="font-[var(--font-display)] text-lg font-bold text-[#171B3B]">
-                {selectedChip === 'For you' || selectedChip === 'Top charts'
-                  ? 'Most downloaded'
-                  : `Top in ${selectedChip}`}
-              </h2>
-              <button
-                type="button"
-                onClick={() =>
+        <div className="space-y-8">
+          {filteredPool.length > 0 ? (
+            <>
+              <AppCarouselSection
+                title="Top Rated"
+                apps={topRatedApps}
+                actionLabel="View all"
+                onAction={() =>
                   navigate({
                     page: 'explore',
-                    category:
-                      selectedChip === 'For you' || selectedChip === 'Top charts'
-                        ? undefined
-                        : selectedChip,
+                    category: isCategoryFilter ? selectedChip : undefined,
+                    sort: 'rated',
                   })
                 }
-                className="inline-flex items-center gap-0.5 text-xs font-semibold text-[#3949AB] hover:text-[#171B3B] cursor-pointer"
-              >
-                See all
-                <ChevronRight className="h-4 w-4" />
-              </button>
-            </div>
+              />
 
-            {rankedApps.length > 0 ? (
-              <div className="grid grid-cols-1 gap-1 md:grid-cols-2 rounded-2xl border border-[#E5E8F2] bg-white/80 p-2">
-                {rankedApps.map((app, idx) => (
-                  <AppCard key={app.id} app={app} variant="row" rank={idx + 1} />
-                ))}
-              </div>
-            ) : (
-              <div className="rounded-2xl border border-dashed border-[#B7BBD8] bg-white p-8 text-center text-sm text-[#747B96]">
+              <AppCarouselSection
+                title="Featured & Latest"
+                meta={`${filteredPool.length} ${filteredPool.length === 1 ? 'app' : 'apps'}`}
+                apps={featuredAndLatestApps}
+                actionLabel="Browse"
+                onAction={() =>
+                  navigate({
+                    page: 'explore',
+                    category: isCategoryFilter ? selectedChip : undefined,
+                    sort: 'latest',
+                  })
+                }
+              />
+
+              <AppCarouselSection
+                title="Trending Now"
+                apps={trendingApps}
+                actionLabel="View all"
+                onAction={() =>
+                  navigate({
+                    page: 'explore',
+                    category: isCategoryFilter ? selectedChip : undefined,
+                    sort: 'popular',
+                  })
+                }
+              />
+            </>
+          ) : (
+            <div className="rounded-2xl border border-dashed border-[#B7BBD8] dark:border-[#2A3058] bg-white dark:bg-[#141830] px-6 py-10 text-center">
+              <p className="text-sm font-medium text-[#171B3B] dark:text-[#EEF0FA]">
                 No published apps in {selectedChip} yet.
-              </div>
-            )}
-          </section>
-
-          {/* Recently Published Horizontal Carousel */}
-          <section>
-            <div className="flex items-center justify-between mb-3 px-1">
-              <h2 className="font-[var(--font-display)] text-lg font-bold text-[#171B3B]">
-                Recently published
-              </h2>
+              </p>
               <button
                 type="button"
-                onClick={() => navigate({ page: 'explore' })}
-                className="inline-flex items-center gap-0.5 text-xs font-semibold text-[#3949AB] cursor-pointer"
+                onClick={() => setSelectedChip('For you')}
+                className="mt-2.5 text-xs font-semibold text-[#3949AB] hover:underline dark:text-[#98A4FF] cursor-pointer"
               >
-                Browse
-                <ChevronRight className="h-4 w-4" />
+                Show all apps
               </button>
             </div>
-            <div className="flex gap-3 overflow-x-auto no-scrollbar pb-1 -mx-3.5 px-3.5 sm:mx-0 sm:px-0">
-              {freshReleases.map((app) => (
-                <AppCard key={app.id} app={app} variant="tile" />
-              ))}
-            </div>
-          </section>
-        </>
+          )}
+        </div>
       )}
 
-      {/* Quick Category Icon Strip */}
-      <section>
-        <div className="flex items-center justify-between mb-3 px-1">
-          <h2 className="font-[var(--font-display)] text-lg font-bold text-[#171B3B]">
-            Popular categories
+      {/* Compact Popular Categories Grid */}
+      <section className="space-y-3 pt-1">
+        <div className="flex items-center justify-between px-0.5">
+          <h2 className="font-[var(--font-display)] text-lg sm:text-xl font-extrabold tracking-tight text-[#171B3B] dark:text-[#EEF0FA]">
+            Popular Categories
           </h2>
           <button
             type="button"
             onClick={() => navigate({ page: 'categories' })}
-            className="inline-flex items-center gap-0.5 text-xs font-semibold text-[#3949AB] cursor-pointer"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-[#3949AB] hover:text-[#171B3B] dark:text-[#98A4FF] dark:hover:text-white cursor-pointer"
           >
-            All {visibleCategories.length}
-            <ChevronRight className="h-4 w-4" />
+            <span>All {visibleCategories.length}</span>
+            <ArrowRight className="h-3.5 w-3.5" />
           </button>
         </div>
-        <div className="grid grid-cols-5 lg:grid-cols-10 gap-2.5">
+
+        <div className="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-5 gap-2.5">
           {visibleCategories.map((cat) => {
             const Icon = CATEGORY_ICONS[cat.iconKey] || Wrench;
+            const count = publishedApps.filter((a) => a.category === cat.name).length;
             return (
               <button
                 key={cat.id}
                 type="button"
                 onClick={() => navigate({ page: 'explore', category: cat.name })}
-                className="flex flex-col items-center gap-1.5 rounded-2xl border border-[#E5E8F2] bg-white p-2.5 text-center transition-all hover:border-[#6C7CFF] active:scale-95 cursor-pointer"
+                className="group flex items-center gap-3 rounded-2xl border border-[#E5E8F2] bg-white px-3.5 py-3 text-left transition-all hover:border-[#6C7CFF] active:scale-[0.98] dark:border-[#24294A] dark:bg-[#141830] dark:hover:border-[#6C7CFF] cursor-pointer"
               >
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#F5F6FC] text-[#3949AB]">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F5F6FC] text-[#3949AB] group-hover:bg-[#EEF0FF] dark:bg-[#1A2040] dark:text-[#98A4FF] dark:group-hover:bg-[#6C7CFF]/20 transition-colors">
                   <Icon className="h-4 w-4" />
                 </span>
-                <span className="w-full truncate text-[10px] font-semibold text-[#171B3B]">
-                  {cat.name}
-                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-bold text-[#171B3B] dark:text-[#EEF0FA]">
+                    {cat.name}
+                  </p>
+                  <p className="text-[10px] text-[#747B96] dark:text-[#9CA3C4] tabular-nums">
+                    {count} {count === 1 ? 'app' : 'apps'}
+                  </p>
+                </div>
               </button>
             );
           })}

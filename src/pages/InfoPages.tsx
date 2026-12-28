@@ -26,7 +26,7 @@ export function InfoPage({ section }: { section: 'about' | 'help' | 'contact' | 
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6 lg:px-8">
-      <div className="flex flex-wrap gap-1.5 border-b border-[#E5E8F2] pb-4 mb-8">
+      <div className="flex flex-wrap gap-1.5 border-b border-[#E5E8F2] pb-4 mb-8 dark:border-[#24294A]">
         {tabs.map((t) => (
           <button
             key={t.id}
@@ -34,8 +34,8 @@ export function InfoPage({ section }: { section: 'about' | 'help' | 'contact' | 
             onClick={() => navigate({ page: 'info', section: t.id })}
             className={`rounded-lg px-3.5 py-2 text-sm font-medium transition-colors cursor-pointer ${
               section === t.id
-                ? 'bg-[#171B3B] text-white'
-                : 'text-[#747B96] hover:bg-white hover:text-[#171B3B]'
+                ? 'bg-[#171B3B] text-white dark:bg-[#6C7CFF] dark:text-[#0D1022]'
+                : 'text-[#747B96] hover:bg-white hover:text-[#171B3B] dark:text-[#9CA3C4] dark:hover:bg-white/10 dark:hover:text-white'
             }`}
           >
             {t.label}
@@ -43,16 +43,16 @@ export function InfoPage({ section }: { section: 'about' | 'help' | 'contact' | 
         ))}
       </div>
 
-      <article className="rounded-xl border border-[#E5E8F2] bg-white p-6 sm:p-10">
+      <article className="rounded-xl border border-[#E5E8F2] bg-white p-6 sm:p-10 dark:border-[#24294A] dark:bg-[#141830]">
         {section === 'about' && (
           <div className="space-y-4">
-            <h1 className="font-[var(--font-display)] text-3xl font-extrabold text-[#171B3B]">
+            <h1 className="font-[var(--font-display)] text-3xl font-extrabold text-[#171B3B] dark:text-[#EEF0FA]">
               About Zex Store
             </h1>
-            <p className="text-sm leading-relaxed text-[#747B96]">
+            <p className="text-sm leading-relaxed text-[#747B96] dark:text-[#9CA3C4]">
               Zex Store is an independent Android application marketplace engineered to give software creators a calm, reliable home for publishing APK builds directly to users without gatekeeping or platform bloat.
             </p>
-            <p className="text-sm leading-relaxed text-[#747B96]">
+            <p className="text-sm leading-relaxed text-[#747B96] dark:text-[#9CA3C4]">
               We operate on a Free First, Monetize Later model. Developer accounts, app hosting, publishing, and public APK downloads remain completely free. Any future optional promotion offerings will never restrict core publishing.
             </p>
           </div>
@@ -60,7 +60,7 @@ export function InfoPage({ section }: { section: 'about' | 'help' | 'contact' | 
 
         {section === 'help' && (
           <div className="space-y-6">
-            <h1 className="font-[var(--font-display)] text-3xl font-extrabold text-[#171B3B]">
+            <h1 className="font-[var(--font-display)] text-3xl font-extrabold text-[#171B3B] dark:text-[#EEF0FA]">
               Help Center
             </h1>
             {[
@@ -81,9 +81,9 @@ export function InfoPage({ section }: { section: 'about' | 'help' | 'contact' | 
                 a: 'Every download screen presents the SHA-256 checksum, package name, version code, file size, and declared Android permissions prior to download.',
               },
             ].map((item) => (
-              <div key={item.q} className="border-t border-[#E5E8F2] pt-4 first:border-t-0 first:pt-0">
-                <h2 className="text-base font-bold text-[#171B3B]">{item.q}</h2>
-                <p className="mt-1.5 text-sm leading-relaxed text-[#747B96]">{item.a}</p>
+              <div key={item.q} className="border-t border-[#E5E8F2] pt-4 first:border-t-0 first:pt-0 dark:border-[#24294A]">
+                <h2 className="text-base font-bold text-[#171B3B] dark:text-[#EEF0FA]">{item.q}</h2>
+                <p className="mt-1.5 text-sm leading-relaxed text-[#747B96] dark:text-[#9CA3C4]">{item.a}</p>
               </div>
             ))}
           </div>
@@ -91,21 +91,31 @@ export function InfoPage({ section }: { section: 'about' | 'help' | 'contact' | 
 
         {section === 'contact' && (
           <div>
-            <h1 className="font-[var(--font-display)] text-3xl font-extrabold text-[#171B3B]">
+            <h1 className="font-[var(--font-display)] text-3xl font-extrabold text-[#171B3B] dark:text-[#EEF0FA]">
               Contact Zex Store
             </h1>
-            <p className="mt-2 text-sm text-[#747B96]">
+            <p className="mt-2 text-sm text-[#747B96] dark:text-[#9CA3C4]">
               Reach out for developer verification assistance, takedown notices, or marketplace inquiries.
             </p>
 
             {sent ? (
-              <div className="mt-8 rounded-xl border border-[#BBF7D0] bg-[#ECFDF5] p-6 text-center">
-                <CheckCircle2 className="mx-auto h-8 w-8 text-[#16A34A]" />
-                <h2 className="mt-3 text-base font-bold text-[#171B3B]">Message submitted</h2>
-                <p className="mt-1 text-sm text-[#747B96]">
+              <div className="mt-8 rounded-xl border border-[#BBF7D0] bg-[#ECFDF5] p-6 text-center dark:border-[#166534] dark:bg-[#052E16]/50">
+                <CheckCircle2 className="mx-auto h-8 w-8 text-[#16A34A] dark:text-[#4ADE80]" />
+                <h2 className="mt-3 text-base font-bold text-[#171B3B] dark:text-[#EEF0FA]">Message submitted</h2>
+                <p className="mt-1 text-sm text-[#747B96] dark:text-[#9CA3C4]">
                   Thank you for contacting us. We received your inquiry from {email}.
                 </p>
-                <Button variant="outline" size="sm" className="mt-4" onClick={() => setSent(false)}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="mt-4"
+                  onClick={() => {
+                    setSent(false);
+                    setName('');
+                    setEmail('');
+                    setMessage('');
+                  }}
+                >
                   Send another message
                 </Button>
               </div>
@@ -121,12 +131,12 @@ export function InfoPage({ section }: { section: 'about' | 'help' | 'contact' | 
               </form>
             )}
 
-            <div className="mt-8 flex flex-wrap gap-6 border-t border-[#E5E8F2] pt-6 text-xs text-[#747B96]">
+            <div className="mt-8 flex flex-wrap gap-6 border-t border-[#E5E8F2] pt-6 text-xs text-[#747B96] dark:border-[#24294A] dark:text-[#9CA3C4]">
               <span className="inline-flex items-center gap-1.5">
-                <Mail className="h-3.5 w-3.5 text-[#3949AB]" /> support@zexstore.app
+                <Mail className="h-3.5 w-3.5 text-[#3949AB] dark:text-[#98A4FF]" /> support@zexstore.app
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <Shield className="h-3.5 w-3.5 text-[#3949AB]" /> security@zexstore.app
+                <Shield className="h-3.5 w-3.5 text-[#3949AB] dark:text-[#98A4FF]" /> security@zexstore.app
               </span>
             </div>
           </div>
@@ -134,14 +144,14 @@ export function InfoPage({ section }: { section: 'about' | 'help' | 'contact' | 
 
         {section === 'terms' && (
           <div className="space-y-4">
-            <h1 className="font-[var(--font-display)] text-3xl font-extrabold text-[#171B3B]">
+            <h1 className="font-[var(--font-display)] text-3xl font-extrabold text-[#171B3B] dark:text-[#EEF0FA]">
               Terms of Service
             </h1>
-            <p className="text-xs text-[#747B96]">Effective December 2026</p>
-            <p className="text-sm leading-relaxed text-[#747B96]">
+            <p className="text-xs text-[#747B96] dark:text-[#9CA3C4]">Effective December 2026</p>
+            <p className="text-sm leading-relaxed text-[#747B96] dark:text-[#9CA3C4]">
               Developers publishing on Zex Store confirm they own or hold valid distribution rights for every uploaded APK, icon, screenshot, and trademark. Malware, deceptive permissions, pirated software, and unauthorized repackaging are strictly prohibited and subject to immediate suspension.
             </p>
-            <p className="text-sm leading-relaxed text-[#747B96]">
+            <p className="text-sm leading-relaxed text-[#747B96] dark:text-[#9CA3C4]">
               Core developer onboarding and public downloads remain free. Optional future commercial tools, if introduced, will be governed by separate opt-in agreements.
             </p>
           </div>
@@ -149,14 +159,14 @@ export function InfoPage({ section }: { section: 'about' | 'help' | 'contact' | 
 
         {section === 'privacy' && (
           <div className="space-y-4">
-            <h1 className="font-[var(--font-display)] text-3xl font-extrabold text-[#171B3B]">
+            <h1 className="font-[var(--font-display)] text-3xl font-extrabold text-[#171B3B] dark:text-[#EEF0FA]">
               Privacy Policy
             </h1>
-            <p className="text-xs text-[#747B96]">Effective December 2026</p>
-            <p className="text-sm leading-relaxed text-[#747B96]">
+            <p className="text-xs text-[#747B96] dark:text-[#9CA3C4]">Effective December 2026</p>
+            <p className="text-sm leading-relaxed text-[#747B96] dark:text-[#9CA3C4]">
               Zex Store collects only the account and submission details required to operate developer publishing, moderation reviews, and optional user feedback. We do not sell personal email addresses to third-party brokers.
             </p>
-            <p className="text-sm leading-relaxed text-[#747B96]">
+            <p className="text-sm leading-relaxed text-[#747B96] dark:text-[#9CA3C4]">
               Public catalog listings, developer accounts, and download counters are stored securely in Cloud Firestore with role-based access rules separating public listings from private account records.
             </p>
           </div>

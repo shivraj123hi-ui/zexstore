@@ -70,6 +70,7 @@ service cloud.firestore {
           'apkStoragePath', 'sha256', 'iconUrl', 'iconVectorKey', 'status',
           'rejectionReason', 'featured', 'trending', 'downloads', 'whatsNew',
           'permissions', 'screenshots', 'ownershipConfirmed', 'securityStatus',
+          'tags', 'safetyNote', 'privacyPolicyUrl', 'supportEmail',
           'createdAt', 'updatedAt'
         ])
         && isValidString(data.name, 2, 80)
@@ -99,6 +100,10 @@ service cloud.firestore {
         && isOptionalString(data, 'whatsNew', 1500)
         && (!( 'permissions' in data ) || (data.permissions is list && data.permissions.size() <= 30))
         && (!( 'screenshots' in data ) || (data.screenshots is list && data.screenshots.size() <= 12))
+        && (!( 'tags' in data ) || (data.tags is list && data.tags.size() <= 5))
+        && isOptionalString(data, 'safetyNote', 200)
+        && isOptionalString(data, 'privacyPolicyUrl', 500)
+        && isOptionalString(data, 'supportEmail', 200)
         && data.ownershipConfirmed is bool
         && data.securityStatus in ['pending_scan', 'verified', 'flagged']
         && data.createdAt is timestamp
@@ -286,7 +291,9 @@ service cloud.firestore {
             'developerName', 'developerWebsite', 'versionName', 'versionCode',
             'minAndroid', 'apkSizeMB', 'apkFileName', 'apkDownloadUrl',
             'apkStoragePath', 'sha256', 'iconUrl', 'iconVectorKey',
-            'whatsNew', 'permissions', 'screenshots', 'status', 'updatedAt'
+            'whatsNew', 'permissions', 'screenshots',
+            'tags', 'safetyNote', 'privacyPolicyUrl', 'supportEmail',
+            'status', 'updatedAt'
           ])
         )
       );

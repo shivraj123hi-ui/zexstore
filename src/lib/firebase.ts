@@ -5,12 +5,31 @@ import {
   GoogleAuthProvider,
   setPersistence,
 } from 'firebase/auth';
-import { collection, getDocsFromServer, getFirestore, limit, query } from 'firebase/firestore';
+import {
+  collection,
+  getDocsFromServer,
+  getFirestore,
+  initializeFirestore,
+  limit,
+  query,
+  type Firestore,
+} from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
+const databaseId = firebaseConfig.firestoreDatabaseId?.trim() || undefined;
 
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+function createFirestore(): Firestore {
+  try {
+    return databaseId
+      ? initializeFirestore(app, { experimentalAutoDetectLongPolling: true }, databaseId)
+      : initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
+  } catch {
+    return databaseId ? getFirestore(app, databaseId) : getFirestore(app);
+  }
+}
+
+export const db = createFirestore();
 export const auth = getAuth(app);
 export const authPersistenceReady: Promise<void> = setPersistence(
   auth,

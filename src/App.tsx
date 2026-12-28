@@ -35,11 +35,14 @@ const AdminDashboard = lazy(() =>
 const InfoPage = lazy(() =>
   import('./pages/InfoPages').then((m) => ({ default: m.InfoPage }))
 );
+const HowToInstallPage = lazy(() =>
+  import('./pages/HowToInstallPage').then((m) => ({ default: m.HowToInstallPage }))
+);
 
 function RouteFallback() {
   return (
     <div className="flex min-h-[40vh] items-center justify-center p-8">
-      <div className="h-7 w-7 animate-spin rounded-full border-2 border-[#3949AB] border-t-transparent" />
+      <div className="h-7 w-7 animate-spin rounded-full border-2 border-[#3949AB] dark:border-[#6C7CFF] border-t-transparent" />
     </div>
   );
 }
@@ -66,7 +69,13 @@ function AppRouter() {
       content = <HomePage />;
       break;
     case 'explore':
-      content = <ExplorePage initialCategory={route.category} initialQuery={route.query} />;
+      content = (
+        <ExplorePage
+          initialCategory={route.category}
+          initialQuery={route.query}
+          initialSort={route.sort}
+        />
+      );
       break;
     case 'categories':
       content = <CategoriesPage />;
@@ -89,18 +98,21 @@ function AppRouter() {
     case 'info':
       content = <InfoPage section={route.section} />;
       break;
+    case 'how-to-install':
+      content = <HowToInstallPage />;
+      break;
   }
 
   const retryBanner =
     loadError && !showBootSplash ? (
-      <div className="mx-auto max-w-6xl px-3.5 sm:px-6 pt-3">
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#FDE68A] bg-[#FFFBEB] px-4 py-3 text-xs text-[#92400E]">
-          <span>{loadError}</span>
+      <div className="mx-auto max-w-6xl px-3.5 sm:px-6 pt-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-[#FDE68A]/90 bg-[#FFFBEB] px-3.5 py-2.5 text-xs text-[#92400E] dark:border-[#854D0E]/60 dark:bg-[#422006]/40 dark:text-[#FDE68A]">
+          <span className="min-w-0 flex-1 leading-snug">{loadError}</span>
           <button
             type="button"
             onClick={() => void retryInitialLoad()}
             disabled={catalogLoading}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#171B3B] px-3.5 py-1.5 text-[11px] font-semibold text-white hover:bg-[#3949AB] disabled:opacity-60 cursor-pointer"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#171B3B] px-3 py-1 text-[11px] font-semibold text-white hover:bg-[#3949AB] dark:bg-[#FDE68A] dark:text-[#171B3B] dark:hover:bg-[#FEF08A] disabled:opacity-60 cursor-pointer"
           >
             <RefreshCw className={`h-3 w-3 ${catalogLoading ? 'animate-spin' : ''}`} />
             {catalogLoading ? 'Retrying...' : 'Retry'}
@@ -110,7 +122,7 @@ function AppRouter() {
     ) : null;
 
   return (
-    <div className="min-h-screen bg-[#F5F6FC] text-[#171B3B]">
+    <div className="min-h-screen bg-[#F5F6FC] text-[#171B3B] dark:bg-[#0D1022] dark:text-[#EEF0FA]">
       <LoadingScreen visible={showBootSplash} />
       {isStandalone ? (
         !showBootSplash && <Suspense fallback={<RouteFallback />}>{content}</Suspense>

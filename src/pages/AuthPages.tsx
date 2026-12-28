@@ -175,9 +175,9 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
 
   if (!authReady || shouldRedirectAway) {
     return (
-      <div className="min-h-screen bg-[#F5F6FC] flex flex-col items-center justify-center gap-3 p-6">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#3949AB] border-t-transparent" />
-        <p className="text-xs font-medium text-[#747B96]">
+      <div className="min-h-screen bg-[#F5F6FC] dark:bg-[#0D1022] flex flex-col items-center justify-center gap-3 p-6">
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#3949AB] dark:border-[#6C7CFF] border-t-transparent" />
+        <p className="text-xs font-medium text-[#747B96] dark:text-[#9CA3C4]">
           {shouldRedirectAway ? 'Redirecting to your account...' : 'Checking authentication status...'}
         </p>
       </div>
@@ -185,7 +185,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
   }
 
   return (
-    <div className="min-h-screen bg-[#F5F6FC] flex flex-col lg:grid lg:grid-cols-12">
+    <div className="min-h-screen bg-[#F5F6FC] dark:bg-[#0D1022] flex flex-col lg:grid lg:grid-cols-12">
       <aside className="hidden lg:flex lg:col-span-5 flex-col justify-between bg-[#171B3B] p-10 text-white">
         <div>
           <button type="button" onClick={() => navigate({ page: 'home' })} className="cursor-pointer">
@@ -220,16 +220,16 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
             <button
               type="button"
               onClick={() => navigate({ page: 'home' })}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-[#747B96] hover:text-[#171B3B] cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-[#747B96] hover:text-[#171B3B] dark:text-[#9CA3C4] dark:hover:text-white cursor-pointer"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               Back to Zex Store
             </button>
           </div>
 
-          <div className="rounded-2xl border border-[#E5E8F2] bg-white p-6 sm:p-8 shadow-sm">
+          <div className="rounded-2xl border border-[#E5E8F2] bg-white p-6 sm:p-8 shadow-sm dark:border-[#24294A] dark:bg-[#141830]">
             {formError && (
-              <div className="mb-4 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-xs font-medium text-[#B91C1C]">
+              <div className="mb-4 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-xs font-medium text-[#B91C1C] dark:border-[#7F1D1D] dark:bg-[#450A0A]/50 dark:text-[#FCA5A5]">
                 {formError}
               </div>
             )}
@@ -237,10 +237,10 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
             {mode === 'login' && (
               <form onSubmit={handleLogin} noValidate className="space-y-4">
                 <div>
-                  <h1 className="font-[var(--font-display)] text-2xl font-bold text-[#171B3B]">
+                  <h1 className="font-[var(--font-display)] text-2xl font-bold text-[#171B3B] dark:text-[#EEF0FA]">
                     Developer Login
                   </h1>
-                  <p className="mt-1 text-xs text-[#747B96]">
+                  <p className="mt-1 text-xs text-[#747B96] dark:text-[#9CA3C4]">
                     Sign in to publish and manage your Android APKs.
                   </p>
                 </div>
@@ -312,10 +312,10 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
             {mode === 'signup' && (
               <form onSubmit={handleSignup} noValidate className="space-y-3.5">
                 <div>
-                  <h1 className="font-[var(--font-display)] text-2xl font-bold text-[#171B3B]">
+                  <h1 className="font-[var(--font-display)] text-2xl font-bold text-[#171B3B] dark:text-[#EEF0FA]">
                     Developer Signup
                   </h1>
-                  <p className="mt-1 text-xs text-[#747B96]">
+                  <p className="mt-1 text-xs text-[#747B96] dark:text-[#9CA3C4]">
                     Create your free Zex Store publishing account.
                   </p>
                 </div>
@@ -400,10 +400,10 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
 
             {(mode === 'login' || mode === 'signup') && (
               <div className="mt-5">
-                <div className="mb-4 flex items-center gap-3 text-[11px] text-[#747B96]">
-                  <div className="h-px flex-1 bg-[#E5E8F2]" />
+                <div className="mb-4 flex items-center gap-3 text-[11px] text-[#747B96] dark:text-[#9CA3C4]">
+                  <div className="h-px flex-1 bg-[#E5E8F2] dark:bg-[#24294A]" />
                   <span>or</span>
-                  <div className="h-px flex-1 bg-[#E5E8F2]" />
+                  <div className="h-px flex-1 bg-[#E5E8F2] dark:bg-[#24294A]" />
                 </div>
                 <Button
                   type="button"

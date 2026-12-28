@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
@@ -29,14 +29,14 @@ export function ZexLogo({
     <span className="inline-flex items-center gap-2.5 select-none whitespace-nowrap shrink-0">
       <span
         className={`${boxSize} relative flex items-center justify-center rounded-lg ${
-          dark ? 'bg-white' : 'bg-[#171B3B]'
+          dark ? 'bg-white' : 'bg-[#171B3B] dark:bg-white'
         } transition-transform duration-200`}
         aria-hidden="true"
       >
         <svg viewBox="0 0 28 28" className="h-5 w-5" fill="none">
           <path
             d="M6.5 7.5H21.5L17.2 12.2H6.5V7.5Z"
-            fill={dark ? '#171B3B' : '#FFFFFF'}
+            className={dark ? 'fill-[#171B3B]' : 'fill-white dark:fill-[#171B3B]'}
           />
           <path
             d="M19.8 7.5L8.2 20.5H13.4L21.5 11.4V7.5H19.8Z"
@@ -44,7 +44,7 @@ export function ZexLogo({
           />
           <path
             d="M6.5 20.5H21.5V15.8H10.8L6.5 20.5Z"
-            fill={dark ? '#171B3B' : '#FFFFFF'}
+            className={dark ? 'fill-[#171B3B]' : 'fill-white dark:fill-[#171B3B]'}
             fillOpacity="0.96"
           />
         </svg>
@@ -52,7 +52,7 @@ export function ZexLogo({
       {!compact && (
         <span
           className={`font-[var(--font-display)] ${textSize} font-extrabold tracking-[-0.025em] ${
-            dark ? 'text-white' : 'text-[#171B3B]'
+            dark ? 'text-white' : 'text-[#171B3B] dark:text-white'
           }`}
         >
           Zex Store
@@ -75,10 +75,10 @@ export function Button({
   ...props
 }: ButtonProps) {
   const variants = {
-    primary: 'bg-[#171B3B] text-white hover:bg-[#3949AB] focus-visible:ring-2 focus-visible:ring-[#6C7CFF]',
+    primary: 'bg-[#171B3B] text-white hover:bg-[#3949AB] dark:bg-[#6C7CFF] dark:text-[#0D1022] dark:hover:bg-[#8290FF] focus-visible:ring-2 focus-visible:ring-[#6C7CFF]',
     secondary: 'bg-[#3949AB] text-white hover:bg-[#2F3E96] focus-visible:ring-2 focus-visible:ring-[#6C7CFF]',
-    outline: 'bg-white text-[#171B3B] border border-[#E5E8F2] hover:border-[#B7BBD8] hover:bg-[#F5F6FC]',
-    ghost: 'bg-transparent text-[#171B3B] hover:bg-[#E5E8F2]/60',
+    outline: 'bg-white text-[#171B3B] border border-[#E5E8F2] hover:border-[#B7BBD8] hover:bg-[#F5F6FC] dark:bg-[#171B36] dark:text-[#EEF0FA] dark:border-[#2A3058] dark:hover:bg-[#1E2346]',
+    ghost: 'bg-transparent text-[#171B3B] hover:bg-[#E5E8F2]/60 dark:text-[#EEF0FA] dark:hover:bg-white/10',
     danger: 'bg-[#DC2626] text-white hover:bg-[#B91C1C]',
   };
   const sizes = {
@@ -113,24 +113,24 @@ export function Input({
   return (
     <div className="w-full space-y-1.5">
       {label && (
-        <label htmlFor={inputId} className="block text-sm font-medium text-[#171B3B]">
+        <label htmlFor={inputId} className="block text-sm font-medium text-[#171B3B] dark:text-[#EEF0FA]">
           {label}
         </label>
       )}
       <input
         id={inputId}
         {...props}
-        className={`w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm text-[#171B3B] placeholder:text-[#747B96]/70 transition-colors focus:border-[#3949AB] focus:outline-none focus:ring-2 focus:ring-[#6C7CFF]/20 ${
-          error ? 'border-[#DC2626]' : 'border-[#E5E8F2]'
+        className={`w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm text-[#171B3B] placeholder:text-[#747B96]/70 transition-colors focus:border-[#3949AB] focus:outline-none focus:ring-2 focus:ring-[#6C7CFF]/20 dark:bg-[#191E3A] dark:text-[#EEF0FA] dark:placeholder:text-[#8E96B8] dark:focus:border-[#6C7CFF] ${
+          error ? 'border-[#DC2626]' : 'border-[#E5E8F2] dark:border-[#2A3058]'
         } ${className}`}
       />
       {error ? (
-        <p className="text-xs text-[#DC2626] flex items-center gap-1">
+        <p className="text-xs text-[#DC2626] dark:text-[#F87171] flex items-center gap-1">
           <AlertCircle className="h-3.5 w-3.5 shrink-0" />
           <span>{error}</span>
         </p>
       ) : hint ? (
-        <p className="text-xs text-[#747B96]">{hint}</p>
+        <p className="text-xs text-[#747B96] dark:text-[#9CA3C4]">{hint}</p>
       ) : null}
     </div>
   );
@@ -152,24 +152,24 @@ export function Textarea({
   return (
     <div className="w-full space-y-1.5">
       {label && (
-        <label htmlFor={inputId} className="block text-sm font-medium text-[#171B3B]">
+        <label htmlFor={inputId} className="block text-sm font-medium text-[#171B3B] dark:text-[#EEF0FA]">
           {label}
         </label>
       )}
       <textarea
         id={inputId}
         {...props}
-        className={`w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm text-[#171B3B] placeholder:text-[#747B96]/70 transition-colors focus:border-[#3949AB] focus:outline-none focus:ring-2 focus:ring-[#6C7CFF]/20 ${
-          error ? 'border-[#DC2626]' : 'border-[#E5E8F2]'
+        className={`w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm text-[#171B3B] placeholder:text-[#747B96]/70 transition-colors focus:border-[#3949AB] focus:outline-none focus:ring-2 focus:ring-[#6C7CFF]/20 dark:bg-[#191E3A] dark:text-[#EEF0FA] dark:placeholder:text-[#8E96B8] dark:focus:border-[#6C7CFF] ${
+          error ? 'border-[#DC2626]' : 'border-[#E5E8F2] dark:border-[#2A3058]'
         } ${className}`}
       />
       {error ? (
-        <p className="text-xs text-[#DC2626] flex items-center gap-1">
+        <p className="text-xs text-[#DC2626] dark:text-[#F87171] flex items-center gap-1">
           <AlertCircle className="h-3.5 w-3.5 shrink-0" />
           <span>{error}</span>
         </p>
       ) : hint ? (
-        <p className="text-xs text-[#747B96]">{hint}</p>
+        <p className="text-xs text-[#747B96] dark:text-[#9CA3C4]">{hint}</p>
       ) : null}
     </div>
   );
@@ -190,20 +190,20 @@ export function Select({
   return (
     <div className="w-full space-y-1.5">
       {label && (
-        <label htmlFor={selectId} className="block text-sm font-medium text-[#171B3B]">
+        <label htmlFor={selectId} className="block text-sm font-medium text-[#171B3B] dark:text-[#EEF0FA]">
           {label}
         </label>
       )}
       <select
         id={selectId}
         {...props}
-        className={`w-full rounded-lg border bg-white px-3 py-2.5 text-sm text-[#171B3B] transition-colors focus:border-[#3949AB] focus:outline-none focus:ring-2 focus:ring-[#6C7CFF]/20 ${
-          error ? 'border-[#DC2626]' : 'border-[#E5E8F2]'
+        className={`w-full rounded-lg border bg-white px-3 py-2.5 text-sm text-[#171B3B] transition-colors focus:border-[#3949AB] focus:outline-none focus:ring-2 focus:ring-[#6C7CFF]/20 dark:bg-[#191E3A] dark:text-[#EEF0FA] dark:focus:border-[#6C7CFF] ${
+          error ? 'border-[#DC2626]' : 'border-[#E5E8F2] dark:border-[#2A3058]'
         } ${className}`}
       >
         {children}
       </select>
-      {error && <p className="text-xs text-[#DC2626]">{error}</p>}
+      {error && <p className="text-xs text-[#DC2626] dark:text-[#F87171]">{error}</p>}
     </div>
   );
 }
@@ -323,6 +323,11 @@ export function AppIcon({
   priority?: boolean;
 }) {
   const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [app.iconUrl]);
+
   const sizes = {
     xs: 'h-8 w-8 rounded-lg',
     sm: 'h-10 w-10 rounded-[10px]',
@@ -333,7 +338,7 @@ export function AppIcon({
 
   return (
     <div
-      className={`${sizes[size]} shrink-0 overflow-hidden border border-[#E5E8F2]/80 bg-[#171B3B] select-none ${className}`}
+      className={`${sizes[size]} shrink-0 overflow-hidden border border-[#E5E8F2]/80 dark:border-[#2A3058] bg-[#171B3B] select-none ${className}`}
     >
       {app.iconUrl && !failed ? (
         <img
@@ -373,30 +378,39 @@ export function Modal({
   children: React.ReactNode;
   maxWidth?: string;
 }) {
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
+
   if (!open) return null;
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4 bg-[#171B3B]/45 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4 bg-[#171B3B]/50 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-label={title}
       onClick={onClose}
     >
       <div
-        className={`w-full ${maxWidth} max-h-[88vh] overflow-y-auto rounded-t-3xl sm:rounded-2xl border border-[#E5E8F2] bg-white shadow-2xl animate-sheet sm:animate-rise`}
+        className={`w-full ${maxWidth} max-h-[88vh] overflow-y-auto rounded-t-3xl sm:rounded-2xl border border-[#E5E8F2] bg-white shadow-2xl animate-sheet sm:animate-rise dark:border-[#2A3058] dark:bg-[#151A33]`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mx-auto mt-2.5 h-1.5 w-10 rounded-full bg-[#E5E8F2] sm:hidden" />
-        <div className="flex items-start justify-between gap-4 border-b border-[#E5E8F2] px-5 py-4 sm:px-6">
+        <div className="mx-auto mt-2.5 h-1.5 w-10 rounded-full bg-[#E5E8F2] dark:bg-[#2A3058] sm:hidden" />
+        <div className="flex items-start justify-between gap-4 border-b border-[#E5E8F2] px-5 py-4 sm:px-6 dark:border-[#24294A]">
           <div>
-            <h3 className="text-lg font-bold text-[#171B3B]">{title}</h3>
-            {subtitle && <p className="mt-0.5 text-xs sm:text-sm text-[#747B96]">{subtitle}</p>}
+            <h3 className="text-lg font-bold text-[#171B3B] dark:text-[#EEF0FA]">{title}</h3>
+            {subtitle && <p className="mt-0.5 text-xs sm:text-sm text-[#747B96] dark:text-[#9CA3C4]">{subtitle}</p>}
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="rounded-full p-2 text-[#747B96] hover:bg-[#F5F6FC] hover:text-[#171B3B] transition-colors cursor-pointer"
+            className="rounded-full p-2 text-[#747B96] hover:bg-[#F5F6FC] hover:text-[#171B3B] dark:text-[#9CA3C4] dark:hover:bg-white/10 dark:hover:text-white transition-colors cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
@@ -419,12 +433,12 @@ export function EmptyState({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[#B7BBD8] bg-white px-6 py-14 text-center">
-      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-[#F5F6FC] text-[#3949AB]">
+    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[#B7BBD8] dark:border-[#2A3058] bg-white dark:bg-[#141830] px-6 py-14 text-center">
+      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-[#F5F6FC] dark:bg-[#1E2346] text-[#3949AB] dark:text-[#8A97FF]">
         {icon}
       </div>
-      <h3 className="text-base font-bold text-[#171B3B]">{title}</h3>
-      <p className="mt-1.5 max-w-sm text-sm text-[#747B96]">{description}</p>
+      <h3 className="text-base font-bold text-[#171B3B] dark:text-[#EEF0FA]">{title}</h3>
+      <p className="mt-1.5 max-w-sm text-sm text-[#747B96] dark:text-[#9CA3C4]">{description}</p>
       {action && <div className="mt-5">{action}</div>}
     </div>
   );
@@ -455,21 +469,21 @@ export function ErrorState({
 
 export function AppCardSkeleton() {
   return (
-    <div className="rounded-xl border border-[#E5E8F2] bg-white p-4 animate-pulse">
+    <div className="rounded-xl border border-[#E5E8F2] dark:border-[#24294A] bg-white dark:bg-[#141830] p-4 animate-pulse">
       <div className="flex items-start gap-3.5">
-        <div className="h-12 w-12 rounded-xl bg-[#E5E8F2]" />
+        <div className="h-12 w-12 rounded-xl bg-[#E5E8F2] dark:bg-[#24294A]" />
         <div className="flex-1 space-y-2 pt-0.5">
-          <div className="h-4 w-2/3 rounded bg-[#E5E8F2]" />
-          <div className="h-3 w-1/2 rounded bg-[#F5F6FC]" />
+          <div className="h-4 w-2/3 rounded bg-[#E5E8F2] dark:bg-[#24294A]" />
+          <div className="h-3 w-1/2 rounded bg-[#F5F6FC] dark:bg-[#1E2346]" />
         </div>
       </div>
       <div className="mt-4 space-y-2">
-        <div className="h-3 w-full rounded bg-[#F5F6FC]" />
-        <div className="h-3 w-4/5 rounded bg-[#F5F6FC]" />
+        <div className="h-3 w-full rounded bg-[#F5F6FC] dark:bg-[#1E2346]" />
+        <div className="h-3 w-4/5 rounded bg-[#F5F6FC] dark:bg-[#1E2346]" />
       </div>
-      <div className="mt-4 flex items-center justify-between border-t border-[#E5E8F2] pt-3">
-        <div className="h-3 w-24 rounded bg-[#F5F6FC]" />
-        <div className="h-7 w-20 rounded-lg bg-[#E5E8F2]" />
+      <div className="mt-4 flex items-center justify-between border-t border-[#E5E8F2] dark:border-[#24294A] pt-3">
+        <div className="h-3 w-24 rounded bg-[#F5F6FC] dark:bg-[#1E2346]" />
+        <div className="h-7 w-20 rounded-lg bg-[#E5E8F2] dark:bg-[#24294A]" />
       </div>
     </div>
   );
@@ -492,7 +506,7 @@ export function Pagination({
         type="button"
         onClick={() => onChange(Math.max(1, page - 1))}
         disabled={page === 1}
-        className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#E5E8F2] bg-white text-[#171B3B] hover:bg-[#F5F6FC] disabled:opacity-40 cursor-pointer"
+        className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#E5E8F2] dark:border-[#24294A] bg-white dark:bg-[#141830] text-[#171B3B] dark:text-[#EEF0FA] hover:bg-[#F5F6FC] dark:hover:bg-[#1E2346] disabled:opacity-40 cursor-pointer"
         aria-label="Previous page"
       >
         <ChevronLeft className="h-4 w-4" />
@@ -504,8 +518,8 @@ export function Pagination({
           onClick={() => onChange(p)}
           className={`h-9 min-w-9 rounded-lg px-2.5 text-sm font-medium tabular-nums transition-colors cursor-pointer ${
             p === page
-              ? 'bg-[#171B3B] text-white'
-              : 'border border-[#E5E8F2] bg-white text-[#171B3B] hover:bg-[#F5F6FC]'
+              ? 'bg-[#171B3B] text-white dark:bg-[#6C7CFF] dark:text-[#0D1022]'
+              : 'border border-[#E5E8F2] dark:border-[#24294A] bg-white dark:bg-[#141830] text-[#171B3B] dark:text-[#EEF0FA] hover:bg-[#F5F6FC] dark:hover:bg-[#1E2346]'
           }`}
         >
           {p}
@@ -515,7 +529,7 @@ export function Pagination({
         type="button"
         onClick={() => onChange(Math.min(totalPages, page + 1))}
         disabled={page === totalPages}
-        className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#E5E8F2] bg-white text-[#171B3B] hover:bg-[#F5F6FC] disabled:opacity-40 cursor-pointer"
+        className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#E5E8F2] dark:border-[#24294A] bg-white dark:bg-[#141830] text-[#171B3B] dark:text-[#EEF0FA] hover:bg-[#F5F6FC] dark:hover:bg-[#1E2346] disabled:opacity-40 cursor-pointer"
         aria-label="Next page"
       >
         <ChevronRight className="h-4 w-4" />
@@ -543,18 +557,18 @@ export function ToastContainer({
       {toasts.map((t) => (
         <div
           key={t.id}
-          className="pointer-events-auto flex items-start gap-3 rounded-xl border border-[#E5E8F2] bg-white p-3.5 shadow-lg animate-rise"
+          className="pointer-events-auto flex items-start gap-3 rounded-xl border border-[#E5E8F2] dark:border-[#24294A] bg-white dark:bg-[#141830] p-3.5 shadow-lg animate-rise"
         >
           <div className="mt-0.5">{icons[t.type]}</div>
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-semibold text-[#171B3B]">{t.title}</p>
-            {t.message && <p className="mt-0.5 text-xs text-[#747B96]">{t.message}</p>}
+            <p className="text-sm font-semibold text-[#171B3B] dark:text-[#EEF0FA]">{t.title}</p>
+            {t.message && <p className="mt-0.5 text-xs text-[#747B96] dark:text-[#9CA3C4]">{t.message}</p>}
           </div>
           <button
             type="button"
             onClick={() => onDismiss(t.id)}
             aria-label="Dismiss notification"
-            className="rounded p-1 text-[#747B96] hover:bg-[#F5F6FC] hover:text-[#171B3B] cursor-pointer"
+            className="rounded p-1 text-[#747B96] dark:text-[#9CA3C4] hover:bg-[#F5F6FC] dark:hover:bg-white/10 hover:text-[#171B3B] dark:hover:text-white cursor-pointer"
           >
             <X className="h-3.5 w-3.5" />
           </button>

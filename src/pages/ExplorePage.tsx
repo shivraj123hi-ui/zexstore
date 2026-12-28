@@ -6,11 +6,19 @@ import { AppCardSkeleton, Button, EmptyState, Pagination } from '../components/u
 
 const PAGE_SIZE = 6;
 
-export function ExplorePage({ initialCategory, initialQuery }: { initialCategory?: string; initialQuery?: string }) {
+export function ExplorePage({
+  initialCategory,
+  initialQuery,
+  initialSort,
+}: {
+  initialCategory?: string;
+  initialQuery?: string;
+  initialSort?: 'popular' | 'latest' | 'rated' | 'name';
+}) {
   const { apps, categories, getAppRating } = useStore();
   const [query, setQuery] = useState(initialQuery || '');
   const [selectedCategory, setSelectedCategory] = useState(initialCategory || 'All');
-  const [sortBy, setSortBy] = useState<'popular' | 'latest' | 'rated' | 'name'>('popular');
+  const [sortBy, setSortBy] = useState<'popular' | 'latest' | 'rated' | 'name'>(initialSort || 'popular');
   const [androidFilter, setAndroidFilter] = useState('All');
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(false);
@@ -19,8 +27,9 @@ export function ExplorePage({ initialCategory, initialQuery }: { initialCategory
   useEffect(() => {
     setSelectedCategory(initialCategory || 'All');
     setQuery(initialQuery || '');
+    setSortBy(initialSort || 'popular');
     setPage(1);
-  }, [initialCategory, initialQuery]);
+  }, [initialCategory, initialQuery, initialSort]);
 
   useEffect(() => {
     return () => {
@@ -87,28 +96,34 @@ export function ExplorePage({ initialCategory, initialQuery }: { initialCategory
     <div className="mx-auto max-w-6xl px-3.5 py-4 sm:px-6 sm:py-6">
       <div className="flex flex-col items-start justify-between gap-2 pb-4 sm:flex-row sm:items-end">
         <div>
-          <h1 className="font-[var(--font-display)] text-2xl font-extrabold tracking-tight text-[#171B3B]">
-            Explore Apps
+          <h1 className="font-[var(--font-display)] text-2xl font-extrabold tracking-tight text-[#171B3B] dark:text-[#EEF0FA]">
+            {selectedCategory !== 'All'
+              ? selectedCategory
+              : sortBy === 'rated'
+              ? 'Top Rated Apps'
+              : sortBy === 'latest'
+              ? 'Latest Releases'
+              : 'Explore Apps'}
           </h1>
-          <p className="text-xs text-[#747B96]">
+          <p className="text-xs text-[#747B96] dark:text-[#9CA3C4]">
             Verified independent APK releases ready to download.
           </p>
         </div>
-        <p className="text-xs font-medium text-[#747B96] tabular-nums">
+        <p className="text-xs font-medium text-[#747B96] dark:text-[#9CA3C4] tabular-nums">
           {filtered.length} {filtered.length === 1 ? 'app' : 'apps'}
         </p>
       </div>
 
       {/* Filter Toolbar */}
-      <div className="mt-6 grid grid-cols-1 gap-3 rounded-xl border border-[#E5E8F2] bg-white p-4 md:grid-cols-12">
+      <div className="mt-4 grid grid-cols-1 gap-3 rounded-xl border border-[#E5E8F2] bg-white p-4 dark:border-[#24294A] dark:bg-[#141830] md:grid-cols-12">
         <div className="relative md:col-span-5">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#747B96]" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#747B96] dark:text-[#9CA3C4]" />
           <input
             type="search"
             value={query}
             onChange={(e) => handleFilterChange(() => setQuery(e.target.value))}
             placeholder="Search by app name, developer, or keyword..."
-            className="w-full rounded-lg border border-[#E5E8F2] bg-[#F5F6FC] py-2 pl-9 pr-3 text-sm text-[#171B3B] focus:border-[#3949AB] focus:bg-white focus:outline-none"
+            className="w-full rounded-lg border border-[#E5E8F2] bg-[#F5F6FC] py-2 pl-9 pr-3 text-sm text-[#171B3B] focus:border-[#3949AB] focus:bg-white focus:outline-none dark:border-[#2A3058] dark:bg-[#191E3A] dark:text-[#EEF0FA] dark:placeholder:text-[#8E96B8] dark:focus:bg-[#1E2446]"
           />
         </div>
         <div className="md:col-span-3">
@@ -116,7 +131,7 @@ export function ExplorePage({ initialCategory, initialQuery }: { initialCategory
             value={selectedCategory}
             onChange={(e) => handleFilterChange(() => setSelectedCategory(e.target.value))}
             aria-label="Filter by category"
-            className="w-full rounded-lg border border-[#E5E8F2] bg-white px-3 py-2 text-sm text-[#171B3B] focus:border-[#3949AB] focus:outline-none"
+            className="w-full rounded-lg border border-[#E5E8F2] bg-white px-3 py-2 text-sm text-[#171B3B] focus:border-[#3949AB] focus:outline-none dark:border-[#2A3058] dark:bg-[#191E3A] dark:text-[#EEF0FA]"
           >
             <option value="All">All Categories</option>
             {visibleCategories.map((c) => (
@@ -131,7 +146,7 @@ export function ExplorePage({ initialCategory, initialQuery }: { initialCategory
             value={androidFilter}
             onChange={(e) => handleFilterChange(() => setAndroidFilter(e.target.value))}
             aria-label="Filter by Android version"
-            className="w-full rounded-lg border border-[#E5E8F2] bg-white px-3 py-2 text-sm text-[#171B3B] focus:border-[#3949AB] focus:outline-none"
+            className="w-full rounded-lg border border-[#E5E8F2] bg-white px-3 py-2 text-sm text-[#171B3B] focus:border-[#3949AB] focus:outline-none dark:border-[#2A3058] dark:bg-[#191E3A] dark:text-[#EEF0FA]"
           >
             <option value="All">Any Android</option>
             <option value="Android 9+">Android 9+</option>
@@ -142,9 +157,13 @@ export function ExplorePage({ initialCategory, initialQuery }: { initialCategory
         <div className="md:col-span-2">
           <select
             value={sortBy}
-            onChange={(e) => handleFilterChange(() => setSortBy(e.target.value as any))}
+            onChange={(e) =>
+              handleFilterChange(() =>
+                setSortBy(e.target.value as 'popular' | 'latest' | 'rated' | 'name')
+              )
+            }
             aria-label="Sort applications"
-            className="w-full rounded-lg border border-[#E5E8F2] bg-white px-3 py-2 text-sm text-[#171B3B] focus:border-[#3949AB] focus:outline-none"
+            className="w-full rounded-lg border border-[#E5E8F2] bg-white px-3 py-2 text-sm text-[#171B3B] focus:border-[#3949AB] focus:outline-none dark:border-[#2A3058] dark:bg-[#191E3A] dark:text-[#EEF0FA]"
           >
             <option value="popular">Most Popular</option>
             <option value="latest">Recently Updated</option>

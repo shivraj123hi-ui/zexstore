@@ -37,24 +37,24 @@ export function AppCard({
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') navigate({ page: 'app', appId: app.id });
         }}
-        className="group flex w-full items-center gap-3 rounded-2xl px-2.5 py-2.5 text-left transition-colors hover:bg-white active:bg-white/80 cursor-pointer"
+        className="group flex w-full items-center gap-3 rounded-2xl px-2.5 py-2.5 text-left transition-colors hover:bg-white active:bg-white/80 dark:hover:bg-[#191E3A] cursor-pointer"
       >
         {rank !== undefined && (
-          <span className="w-5 shrink-0 text-center font-[var(--font-mono)] text-xs font-semibold text-[#747B96] tabular-nums">
+          <span className="w-5 shrink-0 text-center font-[var(--font-mono)] text-xs font-semibold text-[#747B96] dark:text-[#9CA3C4] tabular-nums">
             {rank}
           </span>
         )}
         <AppIcon app={app} size="md" className="rounded-[14px]" />
         <div className="min-w-0 flex-1">
-          <p className="truncate font-[var(--font-display)] text-sm font-bold text-[#171B3B] group-hover:text-[#3949AB] transition-colors">
+          <p className="truncate font-[var(--font-display)] text-sm font-bold text-[#171B3B] group-hover:text-[#3949AB] dark:text-[#EEF0FA] dark:group-hover:text-[#98A4FF] transition-colors">
             {app.name}
           </p>
-          <p className="truncate text-xs text-[#747B96]">
+          <p className="truncate text-xs text-[#747B96] dark:text-[#9CA3C4]">
             {app.category} <span aria-hidden="true">·</span> {app.apkSizeMB} MB
           </p>
-          <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[#747B96] tabular-nums">
+          <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[#747B96] dark:text-[#9CA3C4] tabular-nums">
             {rating.count > 0 ? (
-              <span className="inline-flex items-center gap-0.5 text-[#171B3B] font-medium">
+              <span className="inline-flex items-center gap-0.5 font-medium text-[#171B3B] dark:text-[#EEF0FA]">
                 <Star className="h-3 w-3 fill-[#F59E0B] text-[#F59E0B]" />
                 {rating.avg}
               </span>
@@ -68,7 +68,7 @@ export function AppCard({
         <button
           type="button"
           onClick={handleInstall}
-          className="rounded-full bg-[#EEF0FF] px-4 py-1.5 text-xs font-bold text-[#3949AB] transition-all hover:bg-[#3949AB] hover:text-white active:scale-95 shrink-0 cursor-pointer"
+          className="rounded-full bg-[#EEF0FF] px-4 py-1.5 text-xs font-bold text-[#3949AB] transition-all hover:bg-[#3949AB] hover:text-white active:scale-95 shrink-0 dark:bg-[#6C7CFF]/20 dark:text-[#98A4FF] dark:hover:bg-[#6C7CFF] dark:hover:text-[#0D1022] cursor-pointer"
         >
           Get
         </button>
@@ -85,35 +85,27 @@ export function AppCard({
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') navigate({ page: 'app', appId: app.id });
         }}
-        className="group flex w-[132px] sm:w-[144px] shrink-0 flex-col rounded-2xl border border-[#E5E8F2] bg-white p-3 text-left transition-all duration-150 hover:border-[#B7BBD8] active:scale-[0.98] cursor-pointer"
+        className="group flex w-[132px] sm:w-[148px] shrink-0 snap-start flex-col rounded-2xl border border-[#E5E8F2] bg-white p-3 text-left transition-all duration-150 hover:-translate-y-0.5 hover:border-[#B7BBD8] hover:shadow-md active:scale-[0.98] dark:border-[#24294A] dark:bg-[#141830] dark:hover:border-[#3A4376] cursor-pointer"
       >
-        <div className="flex items-start justify-between">
-          <AppIcon app={app} size="lg" className="rounded-[16px]" />
-          <button
-            type="button"
-            onClick={handleInstall}
-            aria-label={`Get ${app.name}`}
-            className="flex h-7 w-7 items-center justify-center rounded-full bg-[#F5F6FC] text-[#3949AB] hover:bg-[#3949AB] hover:text-white transition-colors cursor-pointer"
-          >
-            <Download className="h-3.5 w-3.5" />
-          </button>
+        <div className="relative aspect-square w-full flex items-center justify-center rounded-2xl bg-[#F5F6FC] p-2 dark:bg-[#1A2040]">
+          <AppIcon app={app} size="xl" className="rounded-[18px] shadow-xs" />
         </div>
-        <p className="mt-3 truncate font-[var(--font-display)] text-sm font-bold text-[#171B3B] group-hover:text-[#3949AB]">
+        <p className="mt-2.5 truncate font-[var(--font-display)] text-[13px] font-bold text-[#171B3B] group-hover:text-[#3949AB] dark:text-[#EEF0FA] dark:group-hover:text-[#98A4FF] transition-colors">
           {app.name}
         </p>
-        <p className="truncate text-[11px] text-[#747B96]">{app.category}</p>
-        <p className="mt-1 flex items-center gap-1 text-[11px] text-[#747B96] tabular-nums">
-          {rating.count > 0 ? (
-            <>
-              <Star className="h-3 w-3 fill-[#F59E0B] text-[#F59E0B]" />
-              <span className="font-medium text-[#171B3B]">{rating.avg}</span>
-            </>
-          ) : (
-            <span>v{app.versionName}</span>
-          )}
-          <span aria-hidden="true">·</span>
-          <span>{app.apkSizeMB} MB</span>
-        </p>
+        <div className="mt-1 flex items-center justify-between gap-1 text-[11px] text-[#747B96] dark:text-[#9CA3C4] tabular-nums">
+          <span className="inline-flex items-center gap-0.5 shrink-0">
+            {rating.count > 0 ? (
+              <>
+                <span className="font-semibold text-[#171B3B] dark:text-[#EEF0FA]">{rating.avg}</span>
+                <Star className="h-3 w-3 fill-[#F59E0B] text-[#F59E0B]" />
+              </>
+            ) : (
+              <span className="font-medium">New</span>
+            )}
+          </span>
+          <span className="font-[var(--font-mono)] truncate">{app.apkSizeMB} MB</span>
+        </div>
       </div>
     );
   }
@@ -123,18 +115,18 @@ export function AppCard({
       <button
         type="button"
         onClick={() => navigate({ page: 'app', appId: app.id })}
-        className="group flex w-full items-center gap-3.5 rounded-2xl border border-[#E5E8F2] bg-white p-3.5 text-left transition-all duration-150 hover:border-[#B7BBD8] active:scale-[0.98] cursor-pointer"
+        className="group flex w-full items-center gap-3.5 rounded-2xl border border-[#E5E8F2] bg-white p-3.5 text-left transition-all duration-150 hover:border-[#B7BBD8] active:scale-[0.98] dark:border-[#24294A] dark:bg-[#141830] dark:hover:border-[#3A4376] cursor-pointer"
       >
         <AppIcon app={app} size="md" className="rounded-[14px]" />
         <div className="min-w-0 flex-1">
-          <p className="truncate font-[var(--font-display)] text-sm font-bold text-[#171B3B] group-hover:text-[#3949AB] transition-colors">
+          <p className="truncate font-[var(--font-display)] text-sm font-bold text-[#171B3B] group-hover:text-[#3949AB] dark:text-[#EEF0FA] dark:group-hover:text-[#98A4FF] transition-colors">
             {app.name}
           </p>
-          <p className="truncate text-xs text-[#747B96]">
+          <p className="truncate text-xs text-[#747B96] dark:text-[#9CA3C4]">
             {app.category} <span aria-hidden="true">·</span>{' '}
             <span className="font-[var(--font-mono)] tabular-nums">v{app.versionName}</span>
           </p>
-          <p className="mt-1 flex items-center gap-2 text-xs text-[#747B96] tabular-nums">
+          <p className="mt-1 flex items-center gap-2 text-xs text-[#747B96] dark:text-[#9CA3C4] tabular-nums">
             <span className="inline-flex items-center gap-1">
               <Download className="h-3 w-3" />
               {formatDownloads(app.downloads)}
@@ -142,7 +134,7 @@ export function AppCard({
             {rating.count > 0 && (
               <>
                 <span aria-hidden="true">·</span>
-                <span className="inline-flex items-center gap-0.5 text-[#171B3B]">
+                <span className="inline-flex items-center gap-0.5 text-[#171B3B] dark:text-[#EEF0FA]">
                   <Star className="h-3 w-3 fill-[#F59E0B] text-[#F59E0B]" />
                   {rating.avg}
                 </span>
@@ -150,17 +142,17 @@ export function AppCard({
             )}
           </p>
         </div>
-        <ArrowUpRight className="h-4 w-4 shrink-0 text-[#B7BBD8] group-hover:text-[#3949AB] transition-colors" />
+        <ArrowUpRight className="h-4 w-4 shrink-0 text-[#B7BBD8] group-hover:text-[#3949AB] dark:text-[#5B638A] dark:group-hover:text-[#98A4FF] transition-colors" />
       </button>
     );
   }
 
   return (
-    <article className="group flex h-full flex-col rounded-2xl border border-[#E5E8F2] bg-white p-4 transition-all duration-150 hover:border-[#B7BBD8]">
+    <article className="group flex h-full flex-col rounded-2xl border border-[#E5E8F2] bg-white p-4 transition-all duration-150 hover:border-[#B7BBD8] dark:border-[#24294A] dark:bg-[#141830] dark:hover:border-[#3A4376]">
       <div className="flex items-start gap-3.5">
         <AppIcon app={app} size={variant === 'featured' ? 'lg' : 'md'} className="rounded-[14px]" />
         <div className="min-w-0 flex-1 pt-0.5">
-          <h3 className="truncate font-[var(--font-display)] text-base font-bold text-[#171B3B] group-hover:text-[#3949AB] transition-colors">
+          <h3 className="truncate font-[var(--font-display)] text-base font-bold text-[#171B3B] group-hover:text-[#3949AB] dark:text-[#EEF0FA] dark:group-hover:text-[#98A4FF] transition-colors">
             <button
               type="button"
               onClick={() => navigate({ page: 'app', appId: app.id })}
@@ -169,15 +161,15 @@ export function AppCard({
               {app.name}
             </button>
           </h3>
-          <p className="mt-0.5 truncate text-xs text-[#747B96]">{app.developerName}</p>
-          <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-[#747B96]">
+          <p className="mt-0.5 truncate text-xs text-[#747B96] dark:text-[#9CA3C4]">{app.developerName}</p>
+          <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-[#747B96] dark:text-[#9CA3C4]">
             <span>{app.category}</span>
             <span aria-hidden="true">·</span>
             <span className="font-[var(--font-mono)] tabular-nums">{app.apkSizeMB} MB</span>
             {rating.count > 0 && (
               <>
                 <span aria-hidden="true">·</span>
-                <span className="inline-flex items-center gap-0.5 text-[#171B3B] font-medium tabular-nums">
+                <span className="inline-flex items-center gap-0.5 font-medium text-[#171B3B] dark:text-[#EEF0FA] tabular-nums">
                   <Star className="h-3 w-3 fill-[#F59E0B] text-[#F59E0B]" />
                   {rating.avg}
                 </span>
@@ -187,13 +179,13 @@ export function AppCard({
         </div>
       </div>
 
-      <p className="mt-3 flex-1 text-xs leading-relaxed text-[#747B96] line-clamp-2">
+      <p className="mt-3 flex-1 text-xs leading-relaxed text-[#747B96] dark:text-[#9CA3C4] line-clamp-2">
         {app.shortDescription}
       </p>
 
-      <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-[#E5E8F2] pt-3">
-        <span className="inline-flex items-center gap-1 text-xs font-medium text-[#747B96] tabular-nums">
-          <Download className="h-3.5 w-3.5 text-[#3949AB]" />
+      <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-[#E5E8F2] dark:border-[#24294A] pt-3">
+        <span className="inline-flex items-center gap-1 text-xs font-medium text-[#747B96] dark:text-[#9CA3C4] tabular-nums">
+          <Download className="h-3.5 w-3.5 text-[#3949AB] dark:text-[#8A97FF]" />
           {formatDownloads(app.downloads)}
         </span>
         <div className="flex items-center gap-1.5">
@@ -207,7 +199,7 @@ export function AppCard({
           <button
             type="button"
             onClick={handleInstall}
-            className="rounded-full bg-[#171B3B] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#3949AB] active:scale-95 transition-all cursor-pointer"
+            className="rounded-full bg-[#171B3B] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#3949AB] active:scale-95 transition-all dark:bg-[#6C7CFF] dark:text-[#0D1022] dark:hover:bg-[#8290FF] cursor-pointer"
           >
             Get
           </button>

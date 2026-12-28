@@ -61,6 +61,7 @@ function routeToHash(route: RouteView): string {
       const params = new URLSearchParams();
       if (route.category) params.set('cat', route.category);
       if (route.query) params.set('q', route.query);
+      if (route.sort) params.set('sort', route.sort);
       const qs = params.toString();
       return qs ? `#/explore?${qs}` : '#/explore';
     }
@@ -80,6 +81,8 @@ function routeToHash(route: RouteView): string {
       return `#/admin/${route.tab}`;
     case 'info':
       return `#/info/${route.section}`;
+    case 'how-to-install':
+      return '#/how-to-install';
   }
 }
 
@@ -91,10 +94,16 @@ function hashToRoute(hash: string): RouteView {
 
   if (parts.length === 0) return { page: 'home' };
   if (parts[0] === 'explore') {
+    const rawSort = params.get('sort');
+    const sort =
+      rawSort === 'popular' || rawSort === 'latest' || rawSort === 'rated' || rawSort === 'name'
+        ? rawSort
+        : undefined;
     return {
       page: 'explore',
       category: params.get('cat') || undefined,
       query: params.get('q') || undefined,
+      sort,
     };
   }
   if (parts[0] === 'categories') return { page: 'categories' };
@@ -120,6 +129,7 @@ function hashToRoute(hash: string): RouteView {
     const section = (valid.includes(parts[1]) ? parts[1] : 'about') as any;
     return { page: 'info', section };
   }
+  if (parts[0] === 'how-to-install') return { page: 'how-to-install' };
   return { page: 'home' };
 }
 
@@ -192,6 +202,12 @@ function mapDocToApp(id: string, d: any): AppItem {
     lastUpdated: updatedStr,
     publishedAt: createdStr,
     ownershipConfirmed: Boolean(d.ownershipConfirmed),
+    tags: Array.isArray(d.tags)
+      ? d.tags.filter((t: unknown): t is string => typeof t === 'string' && t.trim().length > 0).slice(0, 5)
+      : undefined,
+    safetyNote: typeof d.safetyNote === 'string' && d.safetyNote.trim() ? d.safetyNote.trim() : undefined,
+    privacyPolicyUrl: safeExternalUrl(d.privacyPolicyUrl),
+    supportEmail: typeof d.supportEmail === 'string' && d.supportEmail.trim() ? d.supportEmail.trim() : undefined,
   };
 }
 
@@ -242,6 +258,10 @@ export interface SubmitAppPayload {
   iconVectorKey?: AppItem['iconVectorKey'];
   screenshots: AppScreenshotSpec[];
   ownershipConfirmed: boolean;
+  tags?: string[];
+  safetyNote?: string;
+  privacyPolicyUrl?: string;
+  supportEmail?: string;
 }
 
 interface StoreContextValue {
@@ -320,7 +340,13 @@ interface StoreContextValue {
 const StoreContext = createContext<StoreContextValue | null>(null);
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
-  const [route, setRoute] = useState<RouteView>(() => hashToRoute(window.location.hash));
+  const [route, setRoute] = useState<RouteView>(() =>
+    window.location.hash
+      ? hashToRoute(window.location.hash)
+      : window.location.pathname === '/how-to-install'
+      ? { page: 'how-to-install' }
+      : { page: 'home' }
+  );
   const [bootLoading, setBootLoading] = useState(true);
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -447,11 +473,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       });
       setLoadError(null);
     } else {
-      const errMsg =
-        pubResult.reason instanceof Error && pubResult.reason.message.includes('timed out')
-          ? 'Loading apps timed out. Please check your connection and try again.'
-          : 'Unable to load apps right now. Please try again.';
-      console.error('Failed loading public applications:', pubResult.reason);
+      const rawMsg =
+        pubResult.reason instanceof Error ? pubResult.reason.message : String(pubResult.reason);
+      const errMsg = rawMsg.includes('timed out')
+        ? 'Loading apps timed out. Please check your connection and try again.'
+        : rawMsg.includes('permission-denied') || rawMsg.includes('Missing or insufficient permissions')
+        ? 'Database access denied. Check your Firestore security rules for zexstore-da697.'
+        : 'Unable to load apps right now. Please try again.';
+      console.warn('Failed loading public applications:', pubResult.reason);
       setLoadError(errMsg);
     }
 
@@ -1017,8 +1046,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           },
           (err) => reject(err),
           async () => {
-            const url = await getDownloadURL(task.snapshot.ref);
-            resolve({ url, path });
+            try {
+              const url = await getDownloadURL(task.snapshot.ref);
+              resolve({ url, path });
+            } catch (err) {
+              reject(err);
+            }
           }
         );
       });
@@ -1032,8 +1065,24 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const { storage, ref, uploadBytesResumable, getDownloadURL } = await getStorageClient();
     const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
     const storageRef = ref(storage, `media/${uid}/${appId}/${safeName}`);
-    await uploadBytesResumable(storageRef, file, { contentType: file.type || 'image/png' });
-    return getDownloadURL(storageRef);
+    return new Promise<string>((resolve, reject) => {
+      const task = uploadBytesResumable(storageRef, file, {
+        contentType: file.type || 'image/png',
+      });
+      task.on(
+        'state_changed',
+        undefined,
+        (err) => reject(err),
+        async () => {
+          try {
+            const url = await getDownloadURL(task.snapshot.ref);
+            resolve(url);
+          } catch (err) {
+            reject(err);
+          }
+        }
+      );
+    });
   }, []);
 
   // ---------- App CRUD ----------
@@ -1054,6 +1103,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const safeWebsite = safeExternalUrl(payload.developerWebsite);
       const safeApkUrl = safeExternalUrl(payload.apkDownloadUrl);
       const safeIconUrl = safeExternalUrl(payload.iconUrl);
+      const safePrivacyUrl = safeExternalUrl(payload.privacyPolicyUrl);
+      const safeSupportEmail = payload.supportEmail?.trim().slice(0, 200);
+      const safeSafetyNote = payload.safetyNote?.trim().slice(0, 200);
+      const safeTags = Array.isArray(payload.tags)
+        ? Array.from(new Set(payload.tags.map((t) => t.trim().slice(0, 32)).filter(Boolean))).slice(0, 5)
+        : [];
       const safeVerCode = Math.max(1, Math.floor(Number(payload.versionCode) || 1));
       const safeSizeMB = Math.min(200, Math.max(0, Number(payload.apkSizeMB) || 0));
       const appDoc = {
@@ -1084,6 +1139,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         whatsNew: (payload.whatsNew.trim() || 'Initial release.').slice(0, 1500),
         permissions: payload.permissions.slice(0, 30),
         screenshots: payload.screenshots.slice(0, 12),
+        ...(safeTags.length > 0 ? { tags: safeTags } : {}),
+        ...(safeSafetyNote ? { safetyNote: safeSafetyNote } : {}),
+        ...(safePrivacyUrl ? { privacyPolicyUrl: safePrivacyUrl } : {}),
+        ...(safeSupportEmail ? { supportEmail: safeSupportEmail } : {}),
         ownershipConfirmed: Boolean(payload.ownershipConfirmed),
         securityStatus: 'pending_scan',
         createdAt: serverTimestamp(),
@@ -1324,6 +1383,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         const a = document.createElement('a');
         a.href = safeUrl;
         a.download = target.apkFileName;
+        a.target = '_blank';
         a.rel = 'noopener noreferrer';
         document.body.appendChild(a);
         a.click();
@@ -1346,7 +1406,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
-        URL.revokeObjectURL(url);
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       }
 
       notify('success', 'Download started', `${target.apkFileName} (${target.apkSizeMB} MB)`);
@@ -1607,7 +1667,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           ...(cleanNote ? { resolutionNote: cleanNote } : {}),
         });
         setReports((prev) =>
-          prev.map((r) => (r.id === reportId ? { ...r, status, resolutionNote: cleanNote } : r))
+          prev.map((r) =>
+            r.id === reportId
+              ? { ...r, status, resolutionNote: cleanNote ?? r.resolutionNote }
+              : r
+          )
         );
         notify('success', `Report marked ${status}`);
       } catch (err) {
@@ -1707,13 +1771,19 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const updateCategory = useCallback(
     async (categoryId: string, name: string, description: string) => {
+      const cleanName = name.trim().slice(0, 50);
+      const cleanDesc = description.trim().slice(0, 300);
+      if (cleanName.length < 2) {
+        notify('error', 'Invalid category name', 'Category name must be at least 2 characters.');
+        return;
+      }
       try {
         await updateDoc(doc(db, 'categories', categoryId), {
-          name: name.trim().slice(0, 50),
-          description: description.trim().slice(0, 300),
+          name: cleanName,
+          description: cleanDesc,
         });
         setCategories((prev) =>
-          prev.map((c) => (c.id === categoryId ? { ...c, name: name.trim(), description: description.trim() } : c))
+          prev.map((c) => (c.id === categoryId ? { ...c, name: cleanName, description: cleanDesc } : c))
         );
       } catch (err) {
         logFirestoreError(err, OperationType.UPDATE, `categories/${categoryId}`);
